@@ -12,11 +12,6 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Ponto de entrada visual compartilhado do aplicativo Mashle.
- *
- * - Decide automaticamente se abre no Onboarding (primeiro acesso) ou no Início.
- * - Aplica o tema Material 3 escolhido pelo usuário (Claro, Escuro ou Sistema).
- * - Permite injetar sobreposições específicas de plataforma dentro do tema (como o diálogo
- *   de atualização exclusivo de builds de teste).
  */
 @Composable
 fun App(
@@ -25,8 +20,8 @@ fun App(
 ) {
     val preferences by themeViewModel.preferences.collectAsStateWithLifecycle()
     val userProfile by themeViewModel.userProfile.collectAsStateWithLifecycle()
+    val latestWeight by themeViewModel.latestWeight.collectAsStateWithLifecycle()
 
-    // Define a rota inicial apenas na abertura (a transição pós-onboarding ocorre pelo NavController)
     val initialRoute = remember {
         if (preferences.onboardingCompleted) MashleRoute.Home else MashleRoute.Onboarding
     }
@@ -35,6 +30,7 @@ fun App(
         MashleNavHost(
             preferences = preferences,
             userProfile = userProfile,
+            latestWeight = latestWeight,
             onThemeModeChange = themeViewModel::setThemeMode,
             startDestination = initialRoute
         )

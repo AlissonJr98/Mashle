@@ -12,8 +12,10 @@ import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
 import com.mashle.app.ui.onboarding.OnboardingViewModel
 import com.mashle.app.ui.theme.ThemeViewModel
+import com.mashle.app.ui.weight.WeightEntryViewModel
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
@@ -40,6 +42,13 @@ val appModule = module {
     // ViewModels
     viewModelOf(::ThemeViewModel)
     viewModelOf(::OnboardingViewModel)
+    viewModel { params ->
+        WeightEntryViewModel(
+            entryId = params.getOrNull(),
+            weightRepository = get(),
+            preferencesRepository = get()
+        )
+    }
 }
 
 /**

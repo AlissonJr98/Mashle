@@ -29,11 +29,13 @@ import androidx.navigation.toRoute
 import com.mashle.app.domain.model.AppPreferences
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.UserProfile
+import com.mashle.app.domain.model.WeightEntry
 import com.mashle.app.ui.onboarding.OnboardingScreen
 import com.mashle.app.ui.screens.EntryPlaceholderScreen
 import com.mashle.app.ui.screens.HistoryPlaceholderScreen
 import com.mashle.app.ui.screens.HomePlaceholderScreen
 import com.mashle.app.ui.screens.SettingsPlaceholderScreen
+import com.mashle.app.ui.weight.WeightEntryScreen
 
 private data class BottomNavItem(
     val route: MashleRoute,
@@ -65,14 +67,12 @@ private val bottomNavItems = listOf(
 
 /**
  * Controlador principal de navegação do Mashle.
- *
- * Exibe a barra de navegação inferior apenas nas 3 abas principais (Início, Histórico e Config.)
- * e a oculta automaticamente em telas de formulário e no Onboarding.
  */
 @Composable
 fun MashleNavHost(
     preferences: AppPreferences,
     userProfile: UserProfile?,
+    latestWeight: WeightEntry?,
     onThemeModeChange: (ThemeMode) -> Unit,
     startDestination: MashleRoute = MashleRoute.Home
 ) {
@@ -139,6 +139,7 @@ fun MashleNavHost(
                 HomePlaceholderScreen(
                     userProfile = userProfile,
                     preferences = preferences,
+                    latestWeight = latestWeight,
                     onAddWeightClick = {
                         navController.navigate(MashleRoute.AddWeight())
                     },
@@ -161,10 +162,8 @@ fun MashleNavHost(
 
             composable<MashleRoute.AddWeight> { entry ->
                 val route = entry.toRoute<MashleRoute.AddWeight>()
-                val title = if (route.entryId == null) "Registrar Peso" else "Editar Peso"
-                EntryPlaceholderScreen(
-                    title = title,
-                    description = "Na Etapa 4, este formulário permitirá lançar peso, data/hora e nota opcional com validação completa.",
+                WeightEntryScreen(
+                    entryId = route.entryId,
                     onBackClick = { navController.popBackStack() }
                 )
             }

@@ -29,17 +29,20 @@ import androidx.compose.ui.unit.dp
 import com.mashle.app.domain.model.AppPreferences
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.UserProfile
+import com.mashle.app.domain.model.WeightEntry
+import com.mashle.app.domain.util.DateTimeUtils
 import com.mashle.app.domain.util.UnitConverter
 
 /**
  * Telas provisórias das etapas futuras.
- * A tela inicial já lê o perfil real salvo no Onboarding para confirmar a gravação no banco.
+ * A tela inicial já lê o perfil e o último peso salvos no banco SQLDelight.
  */
 
 @Composable
 fun HomePlaceholderScreen(
     userProfile: UserProfile?,
     preferences: AppPreferences,
+    latestWeight: WeightEntry?,
     onAddWeightClick: () -> Unit,
     onAddMeasurementClick: () -> Unit
 ) {
@@ -65,28 +68,46 @@ fun HomePlaceholderScreen(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (userProfile != null) {
-                    val targetFormatted = UnitConverter.formatWeight(
-                        weightKg = userProfile.targetWeightKg,
+                if (latestWeight != null) {
+                    val weightFormatted = UnitConverter.formatWeight(
+                        weightKg = latestWeight.weightKg,
                         unit = preferences.weightUnit
                     )
-                    val heightFormatted = UnitConverter.formatLength(
-                        lengthCm = userProfile.heightCm,
-                        unit = preferences.lengthUnit
-                    )
                     Text(
-                        text = "Perfil salvo no aparelho",
+                        text = "Último peso registrado",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
-                        text = "Meta: $targetFormatted • Altura: $heightFormatted",
-                        style = MaterialTheme.typography.bodyLarge,
+                        text = weightFormatted,
+                        style = MaterialTheme.typography.displaySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
-                        text = "Na Etapa 4 vamos registrar seu primeiro peso e na Etapa 6 mostraremos seu IMC e gráfico aqui.",
+                        text = DateTimeUtils.formatDateTimeBr(latestWeight.recordedAtEpochMillis),
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    latestWeight.note?.let { note ->
+                        Text(
+                            text = "Nota: $note",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                } else if (userProfile != null) {
+                    val targetFormatted = UnitConverter.formatWeight(
+                        weightKg = userProfile.targetWeightKg,
+                        unit = preferences.weightUnit
+                    )
+                    Text(
+                        text = "Nenhum peso registrado ainda",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = "Sua meta é $targetFormatted. Toque em \"Peso\" abaixo para fazer seu primeiro registro!",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 } else {

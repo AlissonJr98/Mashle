@@ -8,6 +8,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+concurrency:
+  group: mashle-android-ci
+  cancel-in-progress: false
+
 jobs:
   build-and-test:
     name: Testes Unitários e Build do APK
