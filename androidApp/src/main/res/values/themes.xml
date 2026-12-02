@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema base sem barra superior clássica, pois o Compose Material 3 desenha toda a interface -->
+    <style name="Theme.Mashle" parent="Theme.AppCompat.DayNight.NoActionBar" />
+</resources>

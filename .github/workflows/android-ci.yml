@@ -1,0 +1,59 @@
+name: Android CI & APK (Mashle)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Testes Unitários e Build do APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Dar permissão de execução ao Gradle Wrapper
+        run: chmod +x ./gradlew
+
+      - name: Executar testes unitários compartilhados (commonTest)
+        run: ./gradlew :composeApp:testAndroidHostTest
+
+      - name: Compilar APK de teste (Debug)
+        run: ./gradlew :androidApp:assembleDebug
+
+      - name: Preparar arquivo Mashle-debug.apk
+        run: cp androidApp/build/outputs/apk/debug/androidApp-debug.apk Mashle-debug.apk
+
+      - name: Disponibilizar APK na aba Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mashle-debug-apk
+          path: Mashle-debug.apk
+          retention-days: 14
+
+      - name: Publicar Release automaticamente ao enviar tag v*
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Mashle-debug.apk
+          tag_name: ${{ github.ref_name }}
+          name: Mashle ${{ github.ref_name }}
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

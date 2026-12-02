@@ -1,0 +1,41 @@
+# Arquivos de build e cache do Gradle
+.gradle/
+build/
+*/build/
+**/build/
+*.apk
+*.aab
+
+# Configuração local do SDK Android (cada PC tem um caminho diferente)
+local.properties
+
+# Arquivos de IDE (Android Studio / IntelliJ)
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Segredos, chaves de assinatura e variáveis de ambiente (NUNCA versionar!)
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.pem
+.env
+.env.*
+
+# Arquivos temporários de sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs e arquivos temporários
+*.log
+*.hprof
+captures/
+
+# iOS / Xcode (para o futuro)
+iosApp/Pods/
+iosApp/*.xcworkspace/xcuserdata/
+iosApp/*.xcodeproj/xcuserdata/
+iosApp/DerivedData/

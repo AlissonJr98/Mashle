@@ -1,0 +1,6 @@
+# Garante que scripts Linux (como o gradlew) sempre mantenham quebra de linha LF,
+# evitando erros no GitHub Actions quando o projeto é editado no Windows.
+* text=auto
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
