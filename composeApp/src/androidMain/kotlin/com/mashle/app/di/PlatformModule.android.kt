@@ -5,8 +5,10 @@ import com.mashle.app.data.local.AndroidDatabaseDriverFactory
 import com.mashle.app.data.local.DatabaseDriverFactory
 import com.mashle.app.data.repository.FirebaseAuthRepository
 import com.mashle.app.data.repository.FirestoreCloudSyncRepository
+import com.mashle.app.data.repository.FirestoreSocialProfileRepository
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
+import com.mashle.app.domain.repository.SocialProfileRepository
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import org.koin.core.module.Module
@@ -38,13 +40,18 @@ actual fun platformModule(): Module = module {
         FirebaseAuthRepository()
     }
 
+    single<SocialProfileRepository> {
+        FirestoreSocialProfileRepository(authRepository = get())
+    }
+
     single<CloudSyncRepository> {
         FirestoreCloudSyncRepository(
             authRepository = get(),
             userProfileRepository = get(),
             weightRepository = get(),
             measurementRepository = get(),
-            preferencesRepository = get()
+            preferencesRepository = get(),
+            socialProfileRepository = get()
         )
     }
 }

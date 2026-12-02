@@ -1,11 +1,11 @@
 rules_version = '2';
 
 // ===============================================================
-// Assumed Data Model (Modelo de Dados Assumido — Mashle Etapa 13)
+// Assumed Data Model (Modelo de Dados Assumido — Mashle Etapas 13 e 14)
 // ===============================================================
 //
-// Sincronização privada em nuvem (Cloud Firestore).
-// Todos os caminhos abaixo armazenam dados pessoais sensíveis de saúde (PII)
+// ETAPA 13 — Sincronização privada em nuvem (Cloud Firestore):
+// Os caminhos em /users/{uid}/... armazenam dados pessoais sensíveis de saúde (PII)
 // e são estritamente privados ao proprietário autenticado (owner-only).
 // Nenhum outro usuário (nem amigos) pode ler ou gravar estes documentos.
 //
@@ -43,6 +43,44 @@ rules_version = '2';
 //      - neckCm: number int|float | null (opcional, 10..300) — pescoço em cm
 //      Regra de negócio: pelo menos uma das 6 medidas deve estar presente e não-nula.
 //
+// ETAPA 14 — Perfil social opt-in e reserva de @username único:
+// Coleções separadas dos dados privados (sem PII sensível).
+//
+// 4. Coleção: /publicProfiles/{uid}
+//    Document ID: {uid} (UID do Firebase Auth do proprietário)
+//    Leitura: proprietário autenticado OU qualquer usuário autenticado quando
+//             discoverableByUsername == true (para busca de amigos na Etapa 15).
+//    Escrita/Exclusão: estritamente owner-only com validação de esquema e privacidade.
+//    Campos obrigatórios (nenhum campo extra permitido):
+//      - uid: string (obrigatório, imutável, == {uid}) — UID do proprietário
+//      - username: string (obrigatório, ^[a-z0-9_]{3,20}$) — handle único
+//      - displayName: string (obrigatório, 2..60 caracteres) — nome público
+//      - bio: string (obrigatório, 0..120 caracteres) — biografia curta
+//      - avatarColorIndex: int (obrigatório, 0..5) — índice de cor do avatar
+//      - shareAchievements: bool (obrigatório) — opt-in de conquistas
+//      - shareProgressPercent: bool (obrigatório) — opt-in de % da meta
+//      - shareWeightDelta: bool (obrigatório) — opt-in de variação de peso
+//      - shareCurrentWeight: bool (obrigatório) — opt-in de peso atual
+//      - discoverableByUsername: bool (obrigatório) — permite descoberta por @username
+//      - unlockedAchievementIds: list<string> (obrigatório, <= 20 itens, <= 1000 chars total;
+//          deve ser vazia quando shareAchievements == false)
+//      - currentStreakDays: int (obrigatório, 0..10000) — sequência atual em dias
+//      - updatedAtEpochMillis: int (obrigatório, > 0) — timestamp UTC da atualização
+//    Campos opcionais/nuláveis (devem ser null ou omitidos se a respectiva flag for false):
+//      - goalProgressPercent: int | null (opcional, 0..100; exige shareProgressPercent == true)
+//      - weightDeltaKg: number int|float | null (opcional, -400..400; exige shareWeightDelta == true)
+//      - currentWeightKg: number int|float | null (opcional, 20..400; exige shareCurrentWeight == true)
+//
+// 5. Coleção: /usernames/{username}
+//    Document ID: {username} (^[a-z0-9_]{3,20}$) — reserva única de handle
+//    Leitura: apenas `get` para usuários autenticados (`list` bloqueado contra scraping).
+//    Criação: usuário autenticado reservando para o próprio uid (não sobrescreve existente).
+//    Atualização: proibida (documento imutável; para trocar, exclua o antigo e crie o novo).
+//    Exclusão: apenas o proprietário atual (`resource.data.uid == request.auth.uid`).
+//    Campos obrigatórios (nenhum campo extra permitido):
+//      - uid: string (obrigatório, imutável, == request.auth.uid) — dono do username
+//      - updatedAtEpochMillis: int (obrigatório, > 0) — timestamp UTC da reserva
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -62,6 +100,11 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == uid;
     }
 
+    // Verifica se o usuário autenticado é dono do documento existente via campo `uid`.
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.uid == request.auth.uid;
+    }
+
     // Garante que o documento contém apenas os campos permitidos (bloqueia poluição de esquema).
     function hasOnlyAllowedFields(data, fields) {
       return data.keys().hasOnly(fields);
@@ -77,6 +120,11 @@ service cloud.firestore {
       return val is int && val > 0;
     }
 
+    // Valida inteiro dentro do intervalo fechado [minVal, maxVal].
+    function isIntInRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
     // Valida número finito (int ou float) dentro do intervalo fechado [minVal, maxVal].
     // Nota: em IEEE-754, NaN e +/-Infinity falham automaticamente nas comparações >= e <=.
     function isNumberInRange(val, minVal, maxVal) {
@@ -88,6 +136,14 @@ service cloud.firestore {
       return val is string &&
              val.size() == 10 &&
              val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // Valida formato de username único: minúsculas, dígitos e underscore, de 3 a 20 caracteres.
+    function isValidUsername(val) {
+      return val is string &&
+             val.size() >= 3 &&
+             val.size() <= 20 &&
+             val.matches('^[a-z0-9_]{3,20}$');
     }
 
     // Valida observação opcional: pode ser omitida, nula ou string com no máximo 200 caracteres.
@@ -119,11 +175,47 @@ service cloud.firestore {
              hasNonNullField(data, 'neckCm');
     }
 
+    // Valida lista de IDs de conquistas desbloqueadas:
+    // - deve ser lista com no máximo 20 itens;
+    // - se shareAchievements == false, deve estar vazia;
+    // - quando não vazia, `join(',')` garante que todos os itens são strings e limita tamanho total (anti-DoS).
+    function isValidUnlockedAchievementIds(data) {
+      return data.unlockedAchievementIds is list &&
+             data.unlockedAchievementIds.size() <= 20 &&
+             (data.shareAchievements == true || data.unlockedAchievementIds.size() == 0) &&
+             (data.unlockedAchievementIds.size() == 0 ||
+              data.unlockedAchievementIds.join(',').size() <= 1000);
+    }
+
+    // Valida campo opcional `goalProgressPercent`: omitido/nulo ou int 0..100 com opt-in ativo.
+    function isValidOptionalGoalProgress(data) {
+      return !('goalProgressPercent' in data) ||
+             data.goalProgressPercent == null ||
+             (data.shareProgressPercent == true &&
+              isIntInRange(data.goalProgressPercent, 0, 100));
+    }
+
+    // Valida campo opcional `weightDeltaKg`: omitido/nulo ou número -400..400 com opt-in ativo.
+    function isValidOptionalWeightDelta(data) {
+      return !('weightDeltaKg' in data) ||
+             data.weightDeltaKg == null ||
+             (data.shareWeightDelta == true &&
+              isNumberInRange(data.weightDeltaKg, -400, 400));
+    }
+
+    // Valida campo opcional `currentWeightKg`: omitido/nulo ou número 20..400 com opt-in ativo.
+    function isValidOptionalCurrentWeight(data) {
+      return !('currentWeightKg' in data) ||
+             data.currentWeightKg == null ||
+             (data.shareCurrentWeight == true &&
+              isNumberInRange(data.currentWeightKg, 20, 400));
+    }
+
     // ===============================================================
     // Validadores de Domínio (usados obrigatoriamente em create e update)
     // ===============================================================
 
-    // Valida o documento /users/{uid}/private/profile.
+    // Valida o documento /users/{uid}/private/profile (Etapa 13).
     function isValidProfile(data) {
       let profileFields = [
         'name',
@@ -146,7 +238,7 @@ service cloud.firestore {
              isPositiveInt(data.updatedAtEpochMillis);
     }
 
-    // Valida um documento em /users/{uid}/weights/{entryId}.
+    // Valida um documento em /users/{uid}/weights/{entryId} (Etapa 13).
     function isValidWeightEntry(data) {
       let allowedFields = [
         'id',
@@ -170,7 +262,7 @@ service cloud.firestore {
              isPositiveInt(data.updatedAtEpochMillis);
     }
 
-    // Valida um documento em /users/{uid}/measurements/{entryId}.
+    // Valida um documento em /users/{uid}/measurements/{entryId} (Etapa 13).
     function isValidMeasurementEntry(data) {
       let allowedFields = [
         'id',
@@ -202,8 +294,81 @@ service cloud.firestore {
              hasAnyMeasurement(data);
     }
 
+    // Valida um documento em /publicProfiles/{uid} (Etapa 14).
+    function isValidPublicProfile(data, uid) {
+      let allowedFields = [
+        'uid',
+        'username',
+        'displayName',
+        'bio',
+        'avatarColorIndex',
+        'shareAchievements',
+        'shareProgressPercent',
+        'shareWeightDelta',
+        'shareCurrentWeight',
+        'discoverableByUsername',
+        'unlockedAchievementIds',
+        'currentStreakDays',
+        'updatedAtEpochMillis',
+        'goalProgressPercent',
+        'weightDeltaKg',
+        'currentWeightKg'
+      ];
+      let requiredFields = [
+        'uid',
+        'username',
+        'displayName',
+        'bio',
+        'avatarColorIndex',
+        'shareAchievements',
+        'shareProgressPercent',
+        'shareWeightDelta',
+        'shareCurrentWeight',
+        'discoverableByUsername',
+        'unlockedAchievementIds',
+        'currentStreakDays',
+        'updatedAtEpochMillis'
+      ];
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, requiredFields) &&
+             data.uid is string &&
+             data.uid == uid &&
+             isValidUsername(data.username) &&
+             data.displayName is string &&
+             data.displayName.size() >= 2 &&
+             data.displayName.size() <= 60 &&
+             data.bio is string &&
+             data.bio.size() <= 120 &&
+             isIntInRange(data.avatarColorIndex, 0, 5) &&
+             data.shareAchievements is bool &&
+             data.shareProgressPercent is bool &&
+             data.shareWeightDelta is bool &&
+             data.shareCurrentWeight is bool &&
+             data.discoverableByUsername is bool &&
+             isValidUnlockedAchievementIds(data) &&
+             isIntInRange(data.currentStreakDays, 0, 10000) &&
+             isPositiveInt(data.updatedAtEpochMillis) &&
+             isValidOptionalGoalProgress(data) &&
+             isValidOptionalWeightDelta(data) &&
+             isValidOptionalCurrentWeight(data);
+    }
+
+    // Valida a criação de uma reserva única em /usernames/{username} (Etapa 14).
+    function isValidUsernameReservation(data, username) {
+      let reservationFields = [
+        'uid',
+        'updatedAtEpochMillis'
+      ];
+      return isValidUsername(username) &&
+             hasOnlyAllowedFields(data, reservationFields) &&
+             hasRequiredFields(data, reservationFields) &&
+             data.uid is string &&
+             data.uid == request.auth.uid &&
+             isPositiveInt(data.updatedAtEpochMillis);
+    }
+
     // ===============================================================
-    // Regras de Acesso por Caminho
+    // Regras de Acesso por Caminho — Etapa 13 (Privado / Owner-Only)
     // ===============================================================
 
     // 1. Perfil privado do usuário (apenas o documento literal "profile").
@@ -225,6 +390,36 @@ service cloud.firestore {
       allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid) && isValidMeasurementEntry(request.resource.data);
       allow update: if isOwner(uid) && isValidMeasurementEntry(request.resource.data);
+    }
+
+    // ===============================================================
+    // Regras de Acesso por Caminho — Etapa 14 (Perfil Social e @username)
+    // ===============================================================
+
+    // 4. Perfil social público (opt-in; sem PII privada).
+    //    - Proprietário sempre pode ler/criar/atualizar/excluir o próprio perfil.
+    //    - Outros usuários autenticados só podem ler se `discoverableByUsername == true`.
+    match /publicProfiles/{uid} {
+      allow read: if isAuthenticated() &&
+                     (request.auth.uid == uid || resource.data.discoverableByUsername == true);
+      allow delete: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidPublicProfile(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+                       request.resource.data.uid == resource.data.uid &&
+                       isValidPublicProfile(request.resource.data, uid);
+    }
+
+    // 5. Reserva única de @username.
+    //    - Apenas `get` para usuários autenticados (`list` negado para impedir scraping).
+    //    - Imutável após criação (`update: if false`); para trocar, delete o antigo e crie o novo.
+    //    - Exclusão permitida apenas ao proprietário do documento.
+    match /usernames/{username} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isAuthenticated() &&
+                       isValidUsernameReservation(request.resource.data, username);
+      allow update: if false;
+      allow delete: if isDocOwner();
     }
 
     // ===============================================================

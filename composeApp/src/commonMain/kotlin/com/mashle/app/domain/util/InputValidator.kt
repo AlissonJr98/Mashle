@@ -183,6 +183,18 @@ object InputValidator {
         else -> ValidationResult.Valid(Unit)
     }
 
+    fun validateUsername(raw: String): ValidationResult<String> {
+        val cleaned = raw.trim().removePrefix("@").lowercase()
+        return when {
+            cleaned.isEmpty() -> ValidationResult.Invalid("Escolha um @usuario.")
+            cleaned.length < 3 -> ValidationResult.Invalid("Use pelo menos 3 caracteres.")
+            cleaned.length > 20 -> ValidationResult.Invalid("Use no máximo 20 caracteres.")
+            !Regex("""^[a-z0-9_]{3,20}$""").matches(cleaned) ->
+                ValidationResult.Invalid("Use apenas letras minúsculas, números e _ (sem espaços).")
+            else -> ValidationResult.Valid(cleaned)
+        }
+    }
+
     fun formatIsoDateToBr(isoDate: String): String {
         val parts = isoDate.split("-")
         return if (parts.size == 3) "${parts[2]}/${parts[1]}/${parts[0]}" else isoDate

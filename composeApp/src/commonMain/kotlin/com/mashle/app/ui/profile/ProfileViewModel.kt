@@ -1,0 +1,260 @@
+package com.mashle.app.ui.profile
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.mashle.app.domain.model.AchievementSummary
+import com.mashle.app.domain.model.SocialPrivacySettings
+import com.mashle.app.domain.model.SocialProfile
+import com.mashle.app.domain.model.SocialProfileSaveResult
+import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.repository.AuthRepository
+import com.mashle.app.domain.repository.MeasurementRepository
+import com.mashle.app.domain.repository.PreferencesRepository
+import com.mashle.app.domain.repository.SocialProfileRepository
+import com.mashle.app.domain.repository.UserProfileRepository
+import com.mashle.app.domain.repository.WeightRepository
+import com.mashle.app.domain.util.AchievementEngine
+import com.mashle.app.domain.util.InputValidator
+import com.mashle.app.domain.util.ValidationResult
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class ProfileUiState(
+    val displayName: String = "",
+    val email: String = "",
+    val socialProfile: SocialProfile? = null,
+    val achievements: AchievementSummary = AchievementSummary(
+        items = emptyList(),
+        currentStreakDays = 0,
+        longestStreakDays = 0,
+        goalProgressPercent = null,
+        totalWeightDeltaKg = null,
+        latestWeightKg = null
+    ),
+    val weightUnit: WeightUnit = WeightUnit.KG,
+    val showEditDialog: Boolean = false,
+    val usernameInput: String = "",
+    val displayNameInput: String = "",
+    val bioInput: String = "",
+    val avatarColorInput: Int = 0,
+    val usernameError: String? = null,
+    val displayNameError: String? = null,
+    val isSaving: Boolean = false,
+    val feedbackMessage: String? = null,
+    val errorMessage: String? = null
+)
+
+private data class ProfileEditorState(
+    val showEditDialog: Boolean = false,
+    val usernameInput: String = "",
+    val displayNameInput: String = "",
+    val bioInput: String = "",
+    val avatarColorInput: Int = 0,
+    val usernameError: String? = null,
+    val displayNameError: String? = null,
+    val isSaving: Boolean = false,
+    val feedbackMessage: String? = null,
+    val errorMessage: String? = null
+)
+
+/**
+ * ViewModel da aba Perfil:
+ * - Gerencia @usuario, nome de exibição, bio e avatar.
+ * - Controla o que o usuário escolhe compartilhar ou esconder dos amigos.
+ * - Calcula e exibe todas as conquistas (badges) e sequência de dias.
+ */
+class ProfileViewModel(
+    private val authRepository: AuthRepository,
+    private val userProfileRepository: UserProfileRepository,
+    private val weightRepository: WeightRepository,
+    private val measurementRepository: MeasurementRepository,
+    private val preferencesRepository: PreferencesRepository,
+    private val socialProfileRepository: SocialProfileRepository
+) : ViewModel() {
+
+    private val editorState = MutableStateFlow(ProfileEditorState())
+
+    private val metricsFlow = combine(
+        userProfileRepository.observeProfile(),
+        weightRepository.observeAll(),
+        measurementRepository.observeAll(),
+        preferencesRepository.observePreferences()
+    ) { profile, weights, measurements, prefs ->
+        val summary = AchievementEngine.evaluate(
+            profile = profile,
+            weights = weights,
+            measurements = measurements
+        )
+        Triple(profile, summary, prefs.weightUnit)
+    }
+
+    val uiState: StateFlow<ProfileUiState> = combine(
+        metricsFlow,
+        socialProfileRepository.observeMySocialProfile(),
+        editorState
+    ) { (privateProfile, summary, weightUnit), socialProfile, editor ->
+        val authUser = authRepository.getCurrentUser()
+        val resolvedName = socialProfile?.displayName
+            ?: privateProfile?.name
+            ?: authUser?.displayName
+            ?: "Usuário Mashle"
+
+        ProfileUiState(
+            displayName = resolvedName,
+            email = authUser?.email.orEmpty(),
+            socialProfile = socialProfile,
+            achievements = summary,
+            weightUnit = weightUnit,
+            showEditDialog = editor.showEditDialog,
+            usernameInput = editor.usernameInput,
+            displayNameInput = editor.displayNameInput,
+            bioInput = editor.bioInput,
+            avatarColorInput = editor.avatarColorInput,
+            usernameError = editor.usernameError,
+            displayNameError = editor.displayNameError,
+            isSaving = editor.isSaving,
+            feedbackMessage = editor.feedbackMessage,
+            errorMessage = editor.errorMessage
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ProfileUiState()
+    )
+
+    fun onOpenEditProfile() {
+        val current = uiState.value
+        val existing = current.socialProfile
+        val suggestedUsername = existing?.username ?: suggestUsername(current.displayName)
+        editorState.update {
+            it.copy(
+                showEditDialog = true,
+                usernameInput = suggestedUsername,
+                displayNameInput = existing?.displayName ?: current.displayName,
+                bioInput = existing?.bio.orEmpty(),
+                avatarColorInput = existing?.avatarColorIndex ?: 0,
+                usernameError = null,
+                displayNameError = null,
+                errorMessage = null,
+                feedbackMessage = null
+            )
+        }
+    }
+
+    fun onDismissEditProfile() {
+        if (!editorState.value.isSaving) {
+            editorState.update { it.copy(showEditDialog = false, usernameError = null, displayNameError = null) }
+        }
+    }
+
+    fun onUsernameChange(value: String) {
+        if (value.length <= 21) {
+            editorState.update { it.copy(usernameInput = value, usernameError = null, errorMessage = null) }
+        }
+    }
+
+    fun onDisplayNameChange(value: String) {
+        if (value.length <= 60) {
+            editorState.update { it.copy(displayNameInput = value, displayNameError = null, errorMessage = null) }
+        }
+    }
+
+    fun onBioChange(value: String) {
+        if (value.length <= 120) {
+            editorState.update { it.copy(bioInput = value, errorMessage = null) }
+        }
+    }
+
+    fun onAvatarColorSelected(index: Int) {
+        editorState.update { it.copy(avatarColorInput = index.coerceIn(0, 5)) }
+    }
+
+    fun onSaveProfile() {
+        val state = uiState.value
+        if (state.isSaving) return
+
+        val usernameResult = InputValidator.validateUsername(state.usernameInput)
+        val nameResult = InputValidator.validateName(state.displayNameInput)
+
+        val usernameError = (usernameResult as? ValidationResult.Invalid)?.errorMessage
+        val nameError = (nameResult as? ValidationResult.Invalid)?.errorMessage
+        if (usernameError != null || nameError != null) {
+            editorState.update {
+                it.copy(usernameError = usernameError, displayNameError = nameError)
+            }
+            return
+        }
+
+        val privacy = state.socialProfile?.privacy ?: SocialPrivacySettings()
+        viewModelScope.launch {
+            editorState.update { it.copy(isSaving = true, errorMessage = null, feedbackMessage = null) }
+            when (
+                val result = socialProfileRepository.saveProfileDetails(
+                    username = (usernameResult as ValidationResult.Valid).value,
+                    displayName = (nameResult as ValidationResult.Valid).value,
+                    bio = state.bioInput,
+                    avatarColorIndex = state.avatarColorInput,
+                    privacy = privacy,
+                    achievementSummary = state.achievements
+                )
+            ) {
+                is SocialProfileSaveResult.Success -> editorState.update {
+                    it.copy(
+                        isSaving = false,
+                        showEditDialog = false,
+                        feedbackMessage = "Perfil @${result.profile.username} salvo e sincronizado!"
+                    )
+                }
+
+                is SocialProfileSaveResult.Error -> editorState.update {
+                    it.copy(isSaving = false, usernameError = result.message)
+                }
+            }
+        }
+    }
+
+    fun onPrivacyChanged(transform: SocialPrivacySettings.() -> SocialPrivacySettings) {
+        val state = uiState.value
+        val existing = state.socialProfile
+        if (existing == null) {
+            editorState.update {
+                it.copy(
+                    errorMessage = "Crie seu @usuario tocando em \"Configurar perfil\" para ativar o compartilhamento com amigos."
+                )
+            }
+            return
+        }
+
+        val updatedPrivacy = existing.privacy.transform()
+        viewModelScope.launch {
+            editorState.update { it.copy(errorMessage = null, feedbackMessage = null) }
+            when (
+                val result = socialProfileRepository.updatePrivacy(
+                    privacy = updatedPrivacy,
+                    achievementSummary = state.achievements
+                )
+            ) {
+                is SocialProfileSaveResult.Success -> editorState.update {
+                    it.copy(feedbackMessage = "Preferências de privacidade atualizadas.")
+                }
+
+                is SocialProfileSaveResult.Error -> editorState.update {
+                    it.copy(errorMessage = result.message)
+                }
+            }
+        }
+    }
+
+    private fun suggestUsername(name: String): String {
+        val base = name.lowercase()
+            .replace(" ", "_")
+            .filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }
+            .take(16)
+        return if (base.length >= 3) base else "mashle_user"
+    }
+}

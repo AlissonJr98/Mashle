@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -35,6 +37,7 @@ import com.mashle.app.ui.history.HistoryScreen
 import com.mashle.app.ui.home.HomeScreen
 import com.mashle.app.ui.measurement.MeasurementEntryScreen
 import com.mashle.app.ui.onboarding.OnboardingScreen
+import com.mashle.app.ui.profile.ProfileScreen
 import com.mashle.app.ui.settings.SettingsScreen
 import com.mashle.app.ui.weight.WeightEntryScreen
 
@@ -57,6 +60,12 @@ private val bottomNavItems = listOf(
         label = "Histórico",
         selectedIcon = Icons.Filled.History,
         unselectedIcon = Icons.Outlined.History
+    ),
+    BottomNavItem(
+        route = MashleRoute.Profile,
+        label = "Perfil",
+        selectedIcon = Icons.Filled.Person,
+        unselectedIcon = Icons.Outlined.Person
     ),
     BottomNavItem(
         route = MashleRoute.Settings,
@@ -178,6 +187,10 @@ fun MashleNavHost(
                         navController.navigate(MashleRoute.AddMeasurement())
                     }
                 )
+            }
+
+            composable<MashleRoute.Profile> {
+                ProfileScreen()
             }
 
             composable<MashleRoute.Settings> {

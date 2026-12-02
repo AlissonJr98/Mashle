@@ -26,6 +26,10 @@ sealed interface MashleRoute {
     @Serializable
     data object History : MashleRoute
 
+    /** Perfil social (@usuario), controles de privacidade e conquistas. */
+    @Serializable
+    data object Profile : MashleRoute
+
     /** Configurações de unidades, tema, meta e limpeza de dados. */
     @Serializable
     data object Settings : MashleRoute

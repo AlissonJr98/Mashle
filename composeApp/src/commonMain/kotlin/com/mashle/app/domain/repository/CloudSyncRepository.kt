@@ -28,6 +28,9 @@ interface CloudSyncRepository {
     /** Sincroniza bidirecionalmente perfil, pesos e medidas do usuário logado. */
     suspend fun syncAll()
 
+    /** Sincroniza automaticamente se passou o intervalo mínimo desde a última sincronização. */
+    suspend fun syncAllIfStale(minIntervalMillis: Long = 30_000L)
+
     suspend fun pushProfile(profile: UserProfile)
     suspend fun pushWeight(entry: WeightEntry)
     suspend fun deleteWeight(id: Long)

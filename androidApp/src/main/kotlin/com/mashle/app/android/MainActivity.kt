@@ -14,6 +14,7 @@ import com.mashle.app.android.security.AndroidBiometricAuthController
 import com.mashle.app.android.security.AndroidGoogleSignInController
 import com.mashle.app.android.update.DebugUpdateDialog
 import com.mashle.app.domain.repository.AuthRepository
+import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -30,6 +31,7 @@ class MainActivity : AppCompatActivity() {
 
     private val preferencesRepository: PreferencesRepository by inject()
     private val authRepository: AuthRepository by inject()
+    private val cloudSyncRepository: CloudSyncRepository by inject()
     private lateinit var biometricController: AndroidBiometricAuthController
     private lateinit var googleSignInController: AndroidGoogleSignInController
 
@@ -77,8 +79,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (isAppLocked && authRepository.getCurrentUser() != null && !isPromptInFlight) {
+        val isLoggedIn = authRepository.getCurrentUser() != null
+        if (isAppLocked && isLoggedIn && !isPromptInFlight) {
             triggerBiometricUnlock()
+        }
+        // Sincronização automática sempre que o app volta para primeiro plano (com proteção contra excesso)
+        if (isLoggedIn) {
+            lifecycleScope.launch {
+                cloudSyncRepository.syncAllIfStale()
+            }
         }
     }
 

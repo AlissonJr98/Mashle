@@ -15,6 +15,7 @@ import com.mashle.app.ui.history.HistoryViewModel
 import com.mashle.app.ui.home.HomeViewModel
 import com.mashle.app.ui.measurement.MeasurementEntryViewModel
 import com.mashle.app.ui.onboarding.OnboardingViewModel
+import com.mashle.app.ui.profile.ProfileViewModel
 import com.mashle.app.ui.settings.SettingsViewModel
 import com.mashle.app.ui.theme.ThemeViewModel
 import com.mashle.app.ui.weight.WeightEntryViewModel
@@ -47,6 +48,7 @@ val appModule = module {
     viewModelOf(::OnboardingViewModel)
     viewModelOf(::HomeViewModel)
     viewModelOf(::HistoryViewModel)
+    viewModelOf(::ProfileViewModel)
     viewModelOf(::SettingsViewModel)
     viewModel { params ->
         WeightEntryViewModel(

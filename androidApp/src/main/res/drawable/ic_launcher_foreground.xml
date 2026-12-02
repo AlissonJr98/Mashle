@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Emblema Mashle: "M" minimalista com curva ascendente de evolução e ponto de meta -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M28,72 L28,39 C28,35 32.5,33.5 35,36.5 L51,56 C52.6,58 55.4,58 57,56 L73,36.5 C75.5,33.5 80,35 80,39 L80,72"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="8.5" />
+    <!-- Destaque menta no ápice da evolução (meta atingida) -->
+    <path
+        android:fillColor="#89D6C0"
+        android:pathData="M80,29m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
+    <!-- Barra base suave simbolizando equilíbrio e constância -->
+    <path
+        android:fillColor="#A5F2DC"
+        android:pathData="M43,75.5 L65,75.5 A2.5,2.5 0 0,1 65,80.5 L43,80.5 A2.5,2.5 0 0,1 43,75.5 Z" />
+</vector>

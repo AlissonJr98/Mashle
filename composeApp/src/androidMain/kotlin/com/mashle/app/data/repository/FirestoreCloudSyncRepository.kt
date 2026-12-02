@@ -10,9 +10,11 @@ import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
+import com.mashle.app.domain.repository.SocialProfileRepository
 import com.mashle.app.domain.repository.SyncStatus
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
+import com.mashle.app.domain.util.AchievementEngine
 import com.mashle.app.domain.util.DateTimeUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -38,13 +40,24 @@ class FirestoreCloudSyncRepository(
     private val userProfileRepository: UserProfileRepository,
     private val weightRepository: WeightRepository,
     private val measurementRepository: MeasurementRepository,
-    private val preferencesRepository: PreferencesRepository
+    private val preferencesRepository: PreferencesRepository,
+    private val socialProfileRepository: SocialProfileRepository
 ) : CloudSyncRepository {
 
     private val firestore get() = Firebase.firestore
 
     private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     override val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
+
+    private var lastSyncedAtMillis: Long = 0L
+
+    override suspend fun syncAllIfStale(minIntervalMillis: Long) {
+        if (_syncStatus.value is SyncStatus.Syncing) return
+        val elapsed = DateTimeUtils.nowEpochMillis() - lastSyncedAtMillis
+        if (elapsed >= minIntervalMillis) {
+            syncAll()
+        }
+    }
 
     override suspend fun syncAll() = withContext(Dispatchers.IO) {
         val uid = authRepository.getCurrentUser()?.uid ?: return@withContext
@@ -54,12 +67,15 @@ class FirestoreCloudSyncRepository(
             syncProfile(uid)
             syncWeights(uid)
             syncMeasurements(uid)
+            refreshSocialAchievements()
         }
 
         _syncStatus.value = if (outcome.isSuccess) {
-            SyncStatus.Synced(DateTimeUtils.nowEpochMillis())
+            val now = DateTimeUtils.nowEpochMillis()
+            lastSyncedAtMillis = now
+            SyncStatus.Synced(now)
         } else {
-            SyncStatus.Error("Sem conexão para sincronizar agora. Seus dados continuam salvos no aparelho.")
+            SyncStatus.Error("Sem conexão agora. Seus dados continuam salvos e sincronizam automaticamente ao reconectar.")
         }
     }
 
@@ -73,7 +89,8 @@ class FirestoreCloudSyncRepository(
                     .document(DOC_PROFILE)
                     .set(profile.toFirestoreMap())
                     .await()
-                _syncStatus.value = SyncStatus.Synced(DateTimeUtils.nowEpochMillis())
+                refreshSocialAchievements()
+                markSyncedNow()
             }
         }
     }
@@ -89,7 +106,8 @@ class FirestoreCloudSyncRepository(
                     .document(entry.id.toString())
                     .set(entry.toFirestoreMap())
                     .await()
-                _syncStatus.value = SyncStatus.Synced(DateTimeUtils.nowEpochMillis())
+                refreshSocialAchievements()
+                markSyncedNow()
             }
         }
     }
@@ -105,7 +123,8 @@ class FirestoreCloudSyncRepository(
                     .document(id.toString())
                     .delete()
                     .await()
-                _syncStatus.value = SyncStatus.Synced(DateTimeUtils.nowEpochMillis())
+                refreshSocialAchievements()
+                markSyncedNow()
             }
         }
     }
@@ -121,7 +140,8 @@ class FirestoreCloudSyncRepository(
                     .document(entry.id.toString())
                     .set(entry.toFirestoreMap())
                     .await()
-                _syncStatus.value = SyncStatus.Synced(DateTimeUtils.nowEpochMillis())
+                refreshSocialAchievements()
+                markSyncedNow()
             }
         }
     }
@@ -137,7 +157,8 @@ class FirestoreCloudSyncRepository(
                     .document(id.toString())
                     .delete()
                     .await()
-                _syncStatus.value = SyncStatus.Synced(DateTimeUtils.nowEpochMillis())
+                refreshSocialAchievements()
+                markSyncedNow()
             }
         }
     }
@@ -156,10 +177,26 @@ class FirestoreCloudSyncRepository(
                 val measureDocs = userDoc.collection(COL_MEASUREMENTS).get().await()
                 deleteDocumentsInChunks(measureDocs.documents.map { it.reference })
 
-                // Apaga perfil privado
+                // Apaga perfil privado e perfil social
                 userDoc.collection(COL_PRIVATE).document(DOC_PROFILE).delete().await()
+                socialProfileRepository.deleteMySocialProfile()
             }
         }
+    }
+
+    private suspend fun refreshSocialAchievements() {
+        val summary = AchievementEngine.evaluate(
+            profile = userProfileRepository.getProfile(),
+            weights = weightRepository.getAll(),
+            measurements = measurementRepository.getAll()
+        )
+        socialProfileRepository.syncAchievementsToCloud(summary)
+    }
+
+    private fun markSyncedNow() {
+        val now = DateTimeUtils.nowEpochMillis()
+        lastSyncedAtMillis = now
+        _syncStatus.value = SyncStatus.Synced(now)
     }
 
     private suspend fun syncProfile(uid: String) {

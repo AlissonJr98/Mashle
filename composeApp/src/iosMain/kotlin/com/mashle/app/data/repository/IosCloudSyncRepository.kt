@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 class IosCloudSyncRepository : CloudSyncRepository {
     override val syncStatus: StateFlow<SyncStatus> = MutableStateFlow(SyncStatus.Idle)
     override suspend fun syncAll() = Unit
+    override suspend fun syncAllIfStale(minIntervalMillis: Long) = Unit
     override suspend fun pushProfile(profile: UserProfile) = Unit
     override suspend fun pushWeight(entry: WeightEntry) = Unit
     override suspend fun deleteWeight(id: Long) = Unit

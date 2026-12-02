@@ -99,4 +99,17 @@ class InputValidatorTest {
         assertIs<ValidationResult.Invalid>(InputValidator.validateConfirmPassword("123456", "654321"))
         assertIs<ValidationResult.Valid<Unit>>(InputValidator.validateConfirmPassword("123456", "123456"))
     }
+
+    @Test
+    fun validaUsernameSocial() {
+        assertIs<ValidationResult.Invalid>(InputValidator.validateUsername(""))
+        assertIs<ValidationResult.Invalid>(InputValidator.validateUsername("ab"))
+        assertIs<ValidationResult.Invalid>(InputValidator.validateUsername("com espaco"))
+        assertIs<ValidationResult.Invalid>(InputValidator.validateUsername("invalido!"))
+
+        val valid = assertIs<ValidationResult.Valid<String>>(
+            InputValidator.validateUsername("  @Alisson_98 ")
+        )
+        assertEquals("alisson_98", valid.value)
+    }
 }

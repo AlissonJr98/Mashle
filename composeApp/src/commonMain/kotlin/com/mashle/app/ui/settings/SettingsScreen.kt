@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -140,9 +139,9 @@ fun SettingsScreen(
                     }
 
                     val syncLabel = when (val status = state.syncStatus) {
-                        SyncStatus.Idle -> "Sincronização na nuvem pronta"
-                        SyncStatus.Syncing -> "Sincronizando com a nuvem..."
-                        is SyncStatus.Synced -> "Sincronizado às ${DateTimeUtils.formatTimeBr(status.atEpochMillis)}"
+                        SyncStatus.Idle -> "Sincronização automática ativa"
+                        SyncStatus.Syncing -> "Sincronizando automaticamente..."
+                        is SyncStatus.Synced -> "Sincronização automática • Atualizado às ${DateTimeUtils.formatTimeBr(status.atEpochMillis)}"
                         is SyncStatus.Error -> status.message
                     }
                     Row(
@@ -161,28 +160,13 @@ fun SettingsScreen(
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    OutlinedButton(
+                        onClick = viewModel::onRequestSignOut,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        OutlinedButton(
-                            onClick = viewModel::onSyncNowClick,
-                            enabled = state.syncStatus !is SyncStatus.Syncing,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(imageVector = Icons.Filled.Sync, contentDescription = null)
-                            Spacer(modifier = Modifier.padding(horizontal = 3.dp))
-                            Text("Sincronizar")
-                        }
-
-                        OutlinedButton(
-                            onClick = viewModel::onRequestSignOut,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(imageVector = Icons.AutoMirrored.Filled.Logout, contentDescription = null)
-                            Spacer(modifier = Modifier.padding(horizontal = 3.dp))
-                            Text("Sair")
-                        }
+                        Icon(imageVector = Icons.AutoMirrored.Filled.Logout, contentDescription = null)
+                        Spacer(modifier = Modifier.padding(horizontal = 4.dp))
+                        Text("Sair da conta")
                     }
                 }
             }

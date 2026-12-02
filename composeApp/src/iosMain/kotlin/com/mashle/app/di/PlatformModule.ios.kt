@@ -4,8 +4,10 @@ import com.mashle.app.data.local.DatabaseDriverFactory
 import com.mashle.app.data.local.IosDatabaseDriverFactory
 import com.mashle.app.data.repository.IosAuthRepository
 import com.mashle.app.data.repository.IosCloudSyncRepository
+import com.mashle.app.data.repository.IosSocialProfileRepository
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
+import com.mashle.app.domain.repository.SocialProfileRepository
 import com.russhwolf.settings.NSUserDefaultsSettings
 import com.russhwolf.settings.Settings
 import org.koin.core.module.Module
@@ -26,6 +28,10 @@ actual fun platformModule(): Module = module {
 
     single<AuthRepository> {
         IosAuthRepository()
+    }
+
+    single<SocialProfileRepository> {
+        IosSocialProfileRepository()
     }
 
     single<CloudSyncRepository> {
