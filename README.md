@@ -87,7 +87,7 @@ Ao criar uma tag de versão (ex.: `v0.1.0`), uma **Release** também é publicad
 ## Progresso do MVP
 
 - [x] **Etapa 0:** Preparação do ambiente, projeto base KMP, segurança base, README e CI
-- [ ] **Etapa 1:** Tema Material 3 (claro/escuro), Koin inicial e navegação
+- [x] **Etapa 1:** Tema Material 3 (claro/escuro), Koin inicial e navegação
 - [ ] **Etapa 2:** Banco de dados local (SQLDelight) e preferências
 - [ ] **Etapa 3:** Onboarding (primeiro acesso)
 - [ ] **Etapa 4:** Registro de peso

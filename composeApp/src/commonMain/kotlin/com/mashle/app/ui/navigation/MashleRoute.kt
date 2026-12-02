@@ -1,0 +1,42 @@
+package com.mashle.app.ui.navigation
+
+import kotlinx.serialization.Serializable
+
+/**
+ * Rotas tipadas de navegação do aplicativo Mashle.
+ *
+ * Usar @Serializable com Navigation Compose evita erros de digitação em nomes de rotas
+ * (não precisamos escrever textos soltos como "home" ou "add_weight/12").
+ */
+sealed interface MashleRoute {
+
+    /** Primeiro acesso (cadastro de perfil e meta). */
+    @Serializable
+    data object Onboarding : MashleRoute
+
+    /** Tela inicial com peso atual, IMC, progresso e gráfico. */
+    @Serializable
+    data object Home : MashleRoute
+
+    /** Histórico de registros de peso e medidas. */
+    @Serializable
+    data object History : MashleRoute
+
+    /** Configurações de unidades, tema, meta e limpeza de dados. */
+    @Serializable
+    data object Settings : MashleRoute
+
+    /**
+     * Tela de registrar ou editar peso.
+     * Se entryId for null, estamos criando um novo registro; se tiver número, estamos editando.
+     */
+    @Serializable
+    data class AddWeight(val entryId: Long? = null) : MashleRoute
+
+    /**
+     * Tela de registrar ou editar medidas corporais.
+     * Se entryId for null, estamos criando um novo registro; se tiver número, estamos editando.
+     */
+    @Serializable
+    data class AddMeasurement(val entryId: Long? = null) : MashleRoute
+}
