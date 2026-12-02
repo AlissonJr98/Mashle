@@ -39,6 +39,21 @@ class SqlDelightMeasurementRepository(
                 }
             }
 
+    override suspend fun getAll(): List<MeasurementEntry> = withContext(Dispatchers.IO) {
+        queries.selectAllMeasurements().executeAsList().map { row ->
+            MeasurementEntry(
+                id = row.id,
+                recordedAtEpochMillis = row.recorded_at_epoch_millis,
+                waistCm = row.waist_cm,
+                hipCm = row.hip_cm,
+                chestCm = row.chest_cm,
+                armCm = row.arm_cm,
+                thighCm = row.thigh_cm,
+                neckCm = row.neck_cm
+            )
+        }
+    }
+
     override suspend fun getById(id: Long): MeasurementEntry? = withContext(Dispatchers.IO) {
         queries.selectMeasurementById(id).executeAsOneOrNull()?.let { row ->
             MeasurementEntry(
@@ -54,9 +69,25 @@ class SqlDelightMeasurementRepository(
         }
     }
 
-    override suspend fun insert(entry: MeasurementEntry) {
-        withContext(Dispatchers.IO) {
+    override suspend fun insert(entry: MeasurementEntry): Long = withContext(Dispatchers.IO) {
+        queries.transactionWithResult {
             queries.insertMeasurement(
+                recordedAtEpochMillis = entry.recordedAtEpochMillis,
+                waistCm = entry.waistCm,
+                hipCm = entry.hipCm,
+                chestCm = entry.chestCm,
+                armCm = entry.armCm,
+                thighCm = entry.thighCm,
+                neckCm = entry.neckCm
+            )
+            queries.lastInsertedRowId().executeAsOne()
+        }
+    }
+
+    override suspend fun upsertWithId(entry: MeasurementEntry) {
+        withContext(Dispatchers.IO) {
+            queries.upsertMeasurementWithId(
+                id = entry.id,
                 recordedAtEpochMillis = entry.recordedAtEpochMillis,
                 waistCm = entry.waistCm,
                 hipCm = entry.hipCm,

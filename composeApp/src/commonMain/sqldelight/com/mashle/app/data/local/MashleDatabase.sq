@@ -77,6 +77,22 @@ INSERT INTO weight_entry (
     :note
 );
 
+upsertWeightWithId:
+INSERT OR REPLACE INTO weight_entry (
+    id,
+    weight_kg,
+    recorded_at_epoch_millis,
+    note
+) VALUES (
+    :id,
+    :weightKg,
+    :recordedAtEpochMillis,
+    :note
+);
+
+lastInsertedRowId:
+SELECT last_insert_rowid();
+
 updateWeight:
 UPDATE weight_entry
 SET
@@ -111,6 +127,27 @@ INSERT INTO measurement_entry (
     thigh_cm,
     neck_cm
 ) VALUES (
+    :recordedAtEpochMillis,
+    :waistCm,
+    :hipCm,
+    :chestCm,
+    :armCm,
+    :thighCm,
+    :neckCm
+);
+
+upsertMeasurementWithId:
+INSERT OR REPLACE INTO measurement_entry (
+    id,
+    recorded_at_epoch_millis,
+    waist_cm,
+    hip_cm,
+    chest_cm,
+    arm_cm,
+    thigh_cm,
+    neck_cm
+) VALUES (
+    :id,
     :recordedAtEpochMillis,
     :waistCm,
     :hipCm,

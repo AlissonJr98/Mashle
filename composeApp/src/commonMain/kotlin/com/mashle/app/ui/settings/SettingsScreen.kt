@@ -14,9 +14,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -41,8 +43,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.repository.SyncStatus
 import com.mashle.app.domain.security.BiometricAuthController
 import com.mashle.app.domain.security.UnavailableBiometricAuthController
+import com.mashle.app.domain.util.DateTimeUtils
 import com.mashle.app.domain.util.UnitConverter
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -135,13 +139,50 @@ fun SettingsScreen(
                         }
                     }
 
-                    OutlinedButton(
-                        onClick = viewModel::onRequestSignOut,
-                        modifier = Modifier.fillMaxWidth()
+                    val syncLabel = when (val status = state.syncStatus) {
+                        SyncStatus.Idle -> "Sincronização na nuvem pronta"
+                        SyncStatus.Syncing -> "Sincronizando com a nuvem..."
+                        is SyncStatus.Synced -> "Sincronizado às ${DateTimeUtils.formatTimeBr(status.atEpochMillis)}"
+                        is SyncStatus.Error -> status.message
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.Logout, contentDescription = null)
-                        Spacer(modifier = Modifier.padding(horizontal = 4.dp))
-                        Text("Sair da conta")
+                        Icon(
+                            imageVector = Icons.Filled.CloudDone,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = syncLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = viewModel::onSyncNowClick,
+                            enabled = state.syncStatus !is SyncStatus.Syncing,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(imageVector = Icons.Filled.Sync, contentDescription = null)
+                            Spacer(modifier = Modifier.padding(horizontal = 3.dp))
+                            Text("Sincronizar")
+                        }
+
+                        OutlinedButton(
+                            onClick = viewModel::onRequestSignOut,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(imageVector = Icons.AutoMirrored.Filled.Logout, contentDescription = null)
+                            Spacer(modifier = Modifier.padding(horizontal = 3.dp))
+                            Text("Sair")
+                        }
                     }
                 }
             }
@@ -374,7 +415,7 @@ fun SettingsScreen(
             onDismissRequest = viewModel::onCancelSignOut,
             title = { Text("Sair da conta?") },
             text = {
-                Text("Você precisará fazer login novamente com sua conta Google ou e-mail para acessar o Mashle.")
+                Text("Seus dados já sincronizados ficam salvos na sua conta Firebase e serão restaurados quando você entrar novamente.")
             },
             confirmButton = {
                 TextButton(onClick = viewModel::onConfirmSignOut) {

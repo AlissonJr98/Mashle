@@ -52,7 +52,7 @@ import org.koin.compose.viewmodel.koinViewModel
  */
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit,
+    onAuthSuccess: (onboardingCompleted: Boolean) -> Unit,
     googleSignInController: GoogleSignInController = UnavailableGoogleSignInController,
     viewModel: AuthViewModel = koinViewModel()
 ) {
@@ -60,7 +60,7 @@ fun AuthScreen(
 
     LaunchedEffect(state.isAuthenticated) {
         if (state.isAuthenticated) {
-            onAuthSuccess()
+            onAuthSuccess(viewModel.isOnboardingCompleted())
         }
     }
 

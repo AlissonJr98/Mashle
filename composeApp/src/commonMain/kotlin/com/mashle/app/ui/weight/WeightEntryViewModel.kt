@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mashle.app.domain.model.WeightEntry
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.WeightRepository
 import com.mashle.app.domain.util.DateTimeUtils
@@ -42,7 +43,8 @@ data class WeightEntryUiState(
 class WeightEntryViewModel(
     private val entryId: Long?,
     private val weightRepository: WeightRepository,
-    private val preferencesRepository: PreferencesRepository
+    private val preferencesRepository: PreferencesRepository,
+    private val cloudSyncRepository: CloudSyncRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(createInitialState())
@@ -163,11 +165,14 @@ class WeightEntryViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, generalError = null) }
             try {
-                if (state.isEditing) {
+                val savedEntry = if (state.isEditing) {
                     weightRepository.update(entry)
+                    entry
                 } else {
-                    weightRepository.insert(entry)
+                    val insertedId = weightRepository.insert(entry)
+                    entry.copy(id = insertedId)
                 }
+                cloudSyncRepository.pushWeight(savedEntry)
                 _uiState.update { it.copy(isSaving = false, isSaved = true) }
             } catch (_: Exception) {
                 _uiState.update {

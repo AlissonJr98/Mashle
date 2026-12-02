@@ -128,8 +128,12 @@ fun MashleNavHost(
             composable<MashleRoute.Auth> {
                 AuthScreen(
                     googleSignInController = googleSignInController,
-                    onAuthSuccess = {
-                        val next = if (onboardingCompleted) MashleRoute.Home else MashleRoute.Onboarding
+                    onAuthSuccess = { hasCompletedOnboarding ->
+                        val next = if (hasCompletedOnboarding || onboardingCompleted) {
+                            MashleRoute.Home
+                        } else {
+                            MashleRoute.Onboarding
+                        }
                         navController.navigate(next) {
                             popUpTo<MashleRoute.Auth> { inclusive = true }
                             launchSingleTop = true

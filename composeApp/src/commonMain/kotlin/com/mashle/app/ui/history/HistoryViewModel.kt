@@ -6,6 +6,7 @@ import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.WeightEntry
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.WeightRepository
@@ -54,6 +55,7 @@ data class HistoryUiState(
 class HistoryViewModel(
     private val weightRepository: WeightRepository,
     private val measurementRepository: MeasurementRepository,
+    private val cloudSyncRepository: CloudSyncRepository,
     preferencesRepository: PreferencesRepository
 ) : ViewModel() {
 
@@ -123,8 +125,14 @@ class HistoryViewModel(
         viewModelScope.launch {
             try {
                 when (target) {
-                    is HistoryItem.Weight -> weightRepository.deleteById(target.entry.id)
-                    is HistoryItem.Measurement -> measurementRepository.deleteById(target.entry.id)
+                    is HistoryItem.Weight -> {
+                        weightRepository.deleteById(target.entry.id)
+                        cloudSyncRepository.deleteWeight(target.entry.id)
+                    }
+                    is HistoryItem.Measurement -> {
+                        measurementRepository.deleteById(target.entry.id)
+                        cloudSyncRepository.deleteMeasurement(target.entry.id)
+                    }
                 }
             } catch (_: Exception) {
                 errorMessage.value = "Não foi possível excluir o registro agora. Tente novamente."

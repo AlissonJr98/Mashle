@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.MeasurementEntry
+import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.util.DateTimeUtils
@@ -52,7 +53,8 @@ data class MeasurementEntryUiState(
 class MeasurementEntryViewModel(
     private val entryId: Long?,
     private val measurementRepository: MeasurementRepository,
-    private val preferencesRepository: PreferencesRepository
+    private val preferencesRepository: PreferencesRepository,
+    private val cloudSyncRepository: CloudSyncRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(createInitialState())
@@ -204,11 +206,14 @@ class MeasurementEntryViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, generalError = null) }
             try {
-                if (state.isEditing) {
+                val savedEntry = if (state.isEditing) {
                     measurementRepository.update(entry)
+                    entry
                 } else {
-                    measurementRepository.insert(entry)
+                    val insertedId = measurementRepository.insert(entry)
+                    entry.copy(id = insertedId)
                 }
+                cloudSyncRepository.pushMeasurement(savedEntry)
                 _uiState.update { it.copy(isSaving = false, isSaved = true) }
             } catch (_: Exception) {
                 _uiState.update {

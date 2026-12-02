@@ -9,8 +9,10 @@ import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.UserProfile
 import com.mashle.app.domain.model.WeightUnit
 import com.mashle.app.domain.repository.AuthRepository
+import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
+import com.mashle.app.domain.repository.SyncStatus
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
 import com.mashle.app.domain.util.InputValidator
@@ -34,6 +36,7 @@ data class SettingsUiState(
     val preferences: AppPreferences = AppPreferences(),
     val authUser: AuthUser? = null,
     val userProfile: UserProfile? = null,
+    val syncStatus: SyncStatus = SyncStatus.Idle,
     val showEditGoalDialog: Boolean = false,
     val goalInput: String = "",
     val goalError: String? = null,
@@ -69,6 +72,7 @@ private data class SettingsDialogState(
  */
 class SettingsViewModel(
     private val authRepository: AuthRepository,
+    private val cloudSyncRepository: CloudSyncRepository,
     private val preferencesRepository: PreferencesRepository,
     private val userProfileRepository: UserProfileRepository,
     private val weightRepository: WeightRepository,
@@ -81,12 +85,14 @@ class SettingsViewModel(
         preferencesRepository.observePreferences(),
         authRepository.observeCurrentUser(),
         userProfileRepository.observeProfile(),
+        cloudSyncRepository.syncStatus,
         dialogState
-    ) { prefs, authUser, profile, dialog ->
+    ) { prefs, authUser, profile, syncStatus, dialog ->
         SettingsUiState(
             preferences = prefs,
             authUser = authUser,
             userProfile = profile,
+            syncStatus = syncStatus,
             showEditGoalDialog = dialog.showEditGoalDialog,
             goalInput = dialog.goalInput,
             goalError = dialog.goalError,
@@ -103,7 +109,8 @@ class SettingsViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SettingsUiState(
             preferences = preferencesRepository.getPreferences(),
-            authUser = authRepository.getCurrentUser()
+            authUser = authRepository.getCurrentUser(),
+            syncStatus = cloudSyncRepository.syncStatus.value
         )
     )
 
@@ -147,8 +154,20 @@ class SettingsViewModel(
     fun onConfirmSignOut() {
         dialogState.update { it.copy(showSignOutDialog = false) }
         viewModelScope.launch {
+            // Sincroniza pendências antes de sair e limpa o banco local para isolar contas diferentes no mesmo aparelho
+            cloudSyncRepository.syncAll()
+            weightRepository.deleteAll()
+            measurementRepository.deleteAll()
+            userProfileRepository.deleteProfile()
+            preferencesRepository.setOnboardingCompleted(false)
             authRepository.signOut()
             dialogState.update { it.copy(signedOut = true) }
+        }
+    }
+
+    fun onSyncNowClick() {
+        viewModelScope.launch {
+            cloudSyncRepository.syncAll()
         }
     }
 
@@ -201,9 +220,9 @@ class SettingsViewModel(
         viewModelScope.launch {
             dialogState.update { it.copy(isSavingGoal = true, goalError = null) }
             try {
-                userProfileRepository.saveProfile(
-                    currentProfile.copy(targetWeightKg = newGoalKg)
-                )
+                val updatedProfile = currentProfile.copy(targetWeightKg = newGoalKg)
+                userProfileRepository.saveProfile(updatedProfile)
+                cloudSyncRepository.pushProfile(updatedProfile)
                 dialogState.update {
                     it.copy(
                         isSavingGoal = false,
@@ -248,6 +267,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             dialogState.update { it.copy(isResetting = true) }
             try {
+                cloudSyncRepository.clearCloudPrivateData()
                 weightRepository.deleteAll()
                 measurementRepository.deleteAll()
                 userProfileRepository.deleteProfile()

@@ -101,7 +101,7 @@ Ao criar uma tag de versão (ex.: `v0.1.0`), uma **Release** também é publicad
 
 ### Evolução v2.0 — Conta Firebase, Perfil Social, Amigos e Conquistas
 - [x] **Etapa 12:** Firebase Auth (E-mail/Senha e Google via Credential Manager) com login obrigatório
-- [ ] **Etapa 13:** Sincronização segura na nuvem (Firestore privado + offline-first)
+- [x] **Etapa 13:** Sincronização segura na nuvem (Firestore privado + offline-first + `firestore.rules`)
 - [ ] **Etapa 14:** Perfil social (`@usuario`), privacidade configurável e Conquistas automáticas
 - [ ] **Etapa 15:** Amigos (convites, aceitar/recusar) e Feed de Conquistas com reações
 - [ ] **Etapa 16:** Regras de segurança (`firestore.rules`), exclusão completa de conta e testes finais

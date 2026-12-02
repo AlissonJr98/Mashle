@@ -1,0 +1,239 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Modelo de Dados Assumido — Mashle Etapa 13)
+// ===============================================================
+//
+// Sincronização privada em nuvem (Cloud Firestore).
+// Todos os caminhos abaixo armazenam dados pessoais sensíveis de saúde (PII)
+// e são estritamente privados ao proprietário autenticado (owner-only).
+// Nenhum outro usuário (nem amigos) pode ler ou gravar estes documentos.
+//
+// 1. Documento: /users/{uid}/private/profile
+//    Document ID: "profile" (único documento permitido em /private)
+//    Campos (todos obrigatórios; nenhum campo extra permitido):
+//      - name: string (obrigatório, 2..60 caracteres) — nome do usuário
+//      - birthDateIso: string (obrigatório, formato ISO AAAA-MM-DD, 10 chars;
+//          validação lógica de calendário/idade feita no app via InputValidator)
+//      - sex: string (obrigatório, em ['FEMALE', 'MALE', 'OTHER']) — sexo
+//      - heightCm: number int|float (obrigatório, 50..260) — altura em cm
+//      - targetWeightKg: number int|float (obrigatório, 20..400) — meta em kg
+//      - updatedAtEpochMillis: int (obrigatório, > 0) — timestamp UTC da atualização
+//
+// 2. Coleção: /users/{uid}/weights/{entryId}
+//    Document ID: {entryId} (identificador do registro de peso)
+//    Campos (nenhum campo extra permitido):
+//      - id: int (obrigatório, > 0) — ID do registro
+//      - weightKg: number int|float (obrigatório, 20..400) — peso em kg
+//      - recordedAtEpochMillis: int (obrigatório, > 0) — data/hora do registro (UTC)
+//      - note: string | null (opcional/omitível, <= 200 caracteres) — observação
+//      - updatedAtEpochMillis: int (obrigatório, > 0) — timestamp UTC da atualização
+//
+// 3. Coleção: /users/{uid}/measurements/{entryId}
+//    Document ID: {entryId} (identificador do registro de medidas corporais)
+//    Campos (nenhum campo extra permitido):
+//      - id: int (obrigatório, > 0) — ID do registro
+//      - recordedAtEpochMillis: int (obrigatório, > 0) — data/hora do registro (UTC)
+//      - updatedAtEpochMillis: int (obrigatório, > 0) — timestamp UTC da atualização
+//      - waistCm: number int|float | null (opcional, 10..300) — cintura em cm
+//      - hipCm: number int|float | null (opcional, 10..300) — quadril em cm
+//      - chestCm: number int|float | null (opcional, 10..300) — peito em cm
+//      - armCm: number int|float | null (opcional, 10..300) — braço em cm
+//      - thighCm: number int|float | null (opcional, 10..300) — coxa em cm
+//      - neckCm: number int|float | null (opcional, 10..300) — pescoço em cm
+//      Regra de negócio: pelo menos uma das 6 medidas deve estar presente e não-nula.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Funções Auxiliares (Helpers)
+    // ===============================================================
+
+    // Verifica se há um usuário autenticado via Firebase Auth.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Verifica se o usuário autenticado é o proprietário do caminho {uid}.
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // Garante que o documento contém apenas os campos permitidos (bloqueia poluição de esquema).
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Garante que todos os campos obrigatórios estão presentes no documento.
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Valida inteiro positivo (estritamente int, rejeita float/string/null e <= 0).
+    function isPositiveInt(val) {
+      return val is int && val > 0;
+    }
+
+    // Valida número finito (int ou float) dentro do intervalo fechado [minVal, maxVal].
+    // Nota: em IEEE-754, NaN e +/-Infinity falham automaticamente nas comparações >= e <=.
+    function isNumberInRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // Valida formato ISO-8601 AAAA-MM-DD (apenas formato; lógica de calendário fica no cliente).
+    function isValidBirthDateIso(val) {
+      return val is string &&
+             val.size() == 10 &&
+             val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // Valida observação opcional: pode ser omitida, nula ou string com no máximo 200 caracteres.
+    function isValidOptionalNote(data) {
+      return !('note' in data) ||
+             data.note == null ||
+             (data.note is string && data.note.size() <= 200);
+    }
+
+    // Valida uma medida corporal opcional: omitida, nula ou número entre 10 e 300 cm.
+    function isValidOptionalMeasurement(data, field) {
+      return !(field in data) ||
+             data[field] == null ||
+             isNumberInRange(data[field], 10, 300);
+    }
+
+    // Verifica se um campo opcional existe no mapa e possui valor não-nulo.
+    function hasNonNullField(data, field) {
+      return (field in data) && data[field] != null;
+    }
+
+    // Garante que pelo menos uma das 6 medidas corporais está preenchida (presente e não-nula).
+    function hasAnyMeasurement(data) {
+      return hasNonNullField(data, 'waistCm') ||
+             hasNonNullField(data, 'hipCm') ||
+             hasNonNullField(data, 'chestCm') ||
+             hasNonNullField(data, 'armCm') ||
+             hasNonNullField(data, 'thighCm') ||
+             hasNonNullField(data, 'neckCm');
+    }
+
+    // ===============================================================
+    // Validadores de Domínio (usados obrigatoriamente em create e update)
+    // ===============================================================
+
+    // Valida o documento /users/{uid}/private/profile.
+    function isValidProfile(data) {
+      let profileFields = [
+        'name',
+        'birthDateIso',
+        'sex',
+        'heightCm',
+        'targetWeightKg',
+        'updatedAtEpochMillis'
+      ];
+      return hasOnlyAllowedFields(data, profileFields) &&
+             hasRequiredFields(data, profileFields) &&
+             data.name is string &&
+             data.name.size() >= 2 &&
+             data.name.size() <= 60 &&
+             isValidBirthDateIso(data.birthDateIso) &&
+             data.sex is string &&
+             data.sex in ['FEMALE', 'MALE', 'OTHER'] &&
+             isNumberInRange(data.heightCm, 50, 260) &&
+             isNumberInRange(data.targetWeightKg, 20, 400) &&
+             isPositiveInt(data.updatedAtEpochMillis);
+    }
+
+    // Valida um documento em /users/{uid}/weights/{entryId}.
+    function isValidWeightEntry(data) {
+      let allowedFields = [
+        'id',
+        'weightKg',
+        'recordedAtEpochMillis',
+        'note',
+        'updatedAtEpochMillis'
+      ];
+      let requiredFields = [
+        'id',
+        'weightKg',
+        'recordedAtEpochMillis',
+        'updatedAtEpochMillis'
+      ];
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, requiredFields) &&
+             isPositiveInt(data.id) &&
+             isNumberInRange(data.weightKg, 20, 400) &&
+             isPositiveInt(data.recordedAtEpochMillis) &&
+             isValidOptionalNote(data) &&
+             isPositiveInt(data.updatedAtEpochMillis);
+    }
+
+    // Valida um documento em /users/{uid}/measurements/{entryId}.
+    function isValidMeasurementEntry(data) {
+      let allowedFields = [
+        'id',
+        'recordedAtEpochMillis',
+        'updatedAtEpochMillis',
+        'waistCm',
+        'hipCm',
+        'chestCm',
+        'armCm',
+        'thighCm',
+        'neckCm'
+      ];
+      let requiredFields = [
+        'id',
+        'recordedAtEpochMillis',
+        'updatedAtEpochMillis'
+      ];
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, requiredFields) &&
+             isPositiveInt(data.id) &&
+             isPositiveInt(data.recordedAtEpochMillis) &&
+             isPositiveInt(data.updatedAtEpochMillis) &&
+             isValidOptionalMeasurement(data, 'waistCm') &&
+             isValidOptionalMeasurement(data, 'hipCm') &&
+             isValidOptionalMeasurement(data, 'chestCm') &&
+             isValidOptionalMeasurement(data, 'armCm') &&
+             isValidOptionalMeasurement(data, 'thighCm') &&
+             isValidOptionalMeasurement(data, 'neckCm') &&
+             hasAnyMeasurement(data);
+    }
+
+    // ===============================================================
+    // Regras de Acesso por Caminho
+    // ===============================================================
+
+    // 1. Perfil privado do usuário (apenas o documento literal "profile").
+    match /users/{uid}/private/profile {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidProfile(request.resource.data);
+      allow update: if isOwner(uid) && isValidProfile(request.resource.data);
+    }
+
+    // 2. Histórico privado de registros de peso corporal.
+    match /users/{uid}/weights/{entryId} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidWeightEntry(request.resource.data);
+      allow update: if isOwner(uid) && isValidWeightEntry(request.resource.data);
+    }
+
+    // 3. Histórico privado de registros de medidas corporais.
+    match /users/{uid}/measurements/{entryId} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidMeasurementEntry(request.resource.data);
+      allow update: if isOwner(uid) && isValidMeasurementEntry(request.resource.data);
+    }
+
+    // ===============================================================
+    // Negação Padrão (Default Deny)
+    // ===============================================================
+    // Qualquer outro documento, coleção ou subcoleção não declarada
+    // explicitamente acima é negada por padrão.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

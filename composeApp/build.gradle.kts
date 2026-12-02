@@ -70,6 +70,7 @@ kotlin {
             implementation(libs.koin.android)
             implementation(project.dependencies.platform(libs.firebase.bom))
             implementation(libs.firebase.auth)
+            implementation(libs.firebase.firestore)
             implementation(libs.kotlinx.coroutines.play.services)
         }
 

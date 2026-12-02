@@ -8,8 +8,10 @@ import kotlinx.coroutines.flow.Flow
  */
 interface WeightRepository {
     fun observeAll(): Flow<List<WeightEntry>>
+    suspend fun getAll(): List<WeightEntry>
     suspend fun getById(id: Long): WeightEntry?
-    suspend fun insert(entry: WeightEntry)
+    suspend fun insert(entry: WeightEntry): Long
+    suspend fun upsertWithId(entry: WeightEntry)
     suspend fun update(entry: WeightEntry)
     suspend fun deleteById(id: Long)
     suspend fun deleteAll()

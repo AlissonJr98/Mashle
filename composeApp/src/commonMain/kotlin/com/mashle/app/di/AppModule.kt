@@ -52,14 +52,16 @@ val appModule = module {
         WeightEntryViewModel(
             entryId = params.getOrNull(),
             weightRepository = get(),
-            preferencesRepository = get()
+            preferencesRepository = get(),
+            cloudSyncRepository = get()
         )
     }
     viewModel { params ->
         MeasurementEntryViewModel(
             entryId = params.getOrNull(),
             measurementRepository = get(),
-            preferencesRepository = get()
+            preferencesRepository = get(),
+            cloudSyncRepository = get()
         )
     }
 }

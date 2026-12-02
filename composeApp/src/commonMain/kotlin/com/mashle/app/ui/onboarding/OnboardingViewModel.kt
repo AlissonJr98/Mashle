@@ -7,6 +7,7 @@ import com.mashle.app.domain.model.Sex
 import com.mashle.app.domain.model.UserProfile
 import com.mashle.app.domain.model.WeightUnit
 import com.mashle.app.domain.repository.AuthRepository
+import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.util.InputValidator
@@ -46,6 +47,7 @@ data class OnboardingUiState(
 class OnboardingViewModel(
     private val userProfileRepository: UserProfileRepository,
     private val preferencesRepository: PreferencesRepository,
+    private val cloudSyncRepository: CloudSyncRepository,
     authRepository: AuthRepository
 ) : ViewModel() {
 
@@ -138,6 +140,7 @@ class OnboardingViewModel(
                 preferencesRepository.setLengthUnit(state.lengthUnit)
                 userProfileRepository.saveProfile(profile)
                 preferencesRepository.setOnboardingCompleted(true)
+                cloudSyncRepository.pushProfile(profile)
                 _uiState.update { it.copy(isSaving = false, isCompleted = true) }
             } catch (_: Exception) {
                 // Mensagem amigável sem expor detalhes internos nem logar dados sensíveis

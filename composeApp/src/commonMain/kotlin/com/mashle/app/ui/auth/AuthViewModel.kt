@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mashle.app.domain.model.AuthResult
 import com.mashle.app.domain.repository.AuthRepository
+import com.mashle.app.domain.repository.CloudSyncRepository
+import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.security.GoogleSignInController
 import com.mashle.app.domain.security.GoogleSignInOutcome
 import com.mashle.app.domain.util.InputValidator
@@ -40,7 +42,9 @@ data class AuthUiState(
  * ViewModel da tela de Login e Cadastro (E-mail/Senha e Google via Firebase Auth).
  */
 class AuthViewModel(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val cloudSyncRepository: CloudSyncRepository,
+    private val preferencesRepository: PreferencesRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -199,10 +203,14 @@ class AuthViewModel(
         }
     }
 
-    private fun handleAuthResult(result: AuthResult) {
+    private suspend fun handleAuthResult(result: AuthResult) {
         when (result) {
-            is AuthResult.Success -> _uiState.update {
-                it.copy(isLoading = false, isAuthenticated = true)
+            is AuthResult.Success -> {
+                // Sincroniza e restaura automaticamente perfil, pesos e medidas salvos na nuvem
+                cloudSyncRepository.syncAll()
+                _uiState.update {
+                    it.copy(isLoading = false, isAuthenticated = true)
+                }
             }
 
             is AuthResult.Error -> _uiState.update {
@@ -212,4 +220,7 @@ class AuthViewModel(
             AuthResult.EmailSent -> _uiState.update { it.copy(isLoading = false) }
         }
     }
+
+    fun isOnboardingCompleted(): Boolean =
+        preferencesRepository.getPreferences().onboardingCompleted
 }

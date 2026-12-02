@@ -8,8 +8,10 @@ import kotlinx.coroutines.flow.Flow
  */
 interface MeasurementRepository {
     fun observeAll(): Flow<List<MeasurementEntry>>
+    suspend fun getAll(): List<MeasurementEntry>
     suspend fun getById(id: Long): MeasurementEntry?
-    suspend fun insert(entry: MeasurementEntry)
+    suspend fun insert(entry: MeasurementEntry): Long
+    suspend fun upsertWithId(entry: MeasurementEntry)
     suspend fun update(entry: MeasurementEntry)
     suspend fun deleteById(id: Long)
     suspend fun deleteAll()

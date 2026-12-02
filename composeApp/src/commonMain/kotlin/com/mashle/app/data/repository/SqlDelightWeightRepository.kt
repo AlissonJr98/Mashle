@@ -35,6 +35,17 @@ class SqlDelightWeightRepository(
                 }
             }
 
+    override suspend fun getAll(): List<WeightEntry> = withContext(Dispatchers.IO) {
+        queries.selectAllWeights().executeAsList().map { row ->
+            WeightEntry(
+                id = row.id,
+                weightKg = row.weight_kg,
+                recordedAtEpochMillis = row.recorded_at_epoch_millis,
+                note = row.note
+            )
+        }
+    }
+
     override suspend fun getById(id: Long): WeightEntry? = withContext(Dispatchers.IO) {
         queries.selectWeightById(id).executeAsOneOrNull()?.let { row ->
             WeightEntry(
@@ -46,9 +57,21 @@ class SqlDelightWeightRepository(
         }
     }
 
-    override suspend fun insert(entry: WeightEntry) {
-        withContext(Dispatchers.IO) {
+    override suspend fun insert(entry: WeightEntry): Long = withContext(Dispatchers.IO) {
+        queries.transactionWithResult {
             queries.insertWeight(
+                weightKg = entry.weightKg,
+                recordedAtEpochMillis = entry.recordedAtEpochMillis,
+                note = entry.note?.trim()?.ifEmpty { null }
+            )
+            queries.lastInsertedRowId().executeAsOne()
+        }
+    }
+
+    override suspend fun upsertWithId(entry: WeightEntry) {
+        withContext(Dispatchers.IO) {
+            queries.upsertWeightWithId(
+                id = entry.id,
                 weightKg = entry.weightKg,
                 recordedAtEpochMillis = entry.recordedAtEpochMillis,
                 note = entry.note?.trim()?.ifEmpty { null }
