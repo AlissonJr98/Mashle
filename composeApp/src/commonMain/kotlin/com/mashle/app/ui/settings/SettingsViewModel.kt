@@ -103,6 +103,23 @@ class SettingsViewModel(
         preferencesRepository.setLengthUnit(unit)
     }
 
+    fun onBiometricLockConfirmed(enabled: Boolean) {
+        preferencesRepository.setBiometricLockEnabled(enabled)
+        dialogState.update {
+            it.copy(
+                statusMessage = if (enabled) {
+                    "Bloqueio por biometria/PIN ativado."
+                } else {
+                    "Bloqueio por biometria/PIN desativado."
+                }
+            )
+        }
+    }
+
+    fun onBiometricError(message: String) {
+        dialogState.update { it.copy(statusMessage = message) }
+    }
+
     fun onOpenEditGoalDialog() {
         val currentState = uiState.value
         val profile = currentState.userProfile ?: return

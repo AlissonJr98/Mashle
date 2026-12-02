@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +39,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.security.BiometricAuthController
+import com.mashle.app.domain.security.UnavailableBiometricAuthController
 import com.mashle.app.domain.util.UnitConverter
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -46,11 +49,13 @@ import org.koin.compose.viewmodel.koinViewModel
  * - Unidades (kg/lb e cm/in)
  * - Tema (Sistema, Claro e Escuro)
  * - Edição da meta de peso
+ * - Bloqueio por biometria / PIN nativo
  * - Apagar todos os meus dados (com dupla confirmação)
  */
 @Composable
 fun SettingsScreen(
     onAllDataCleared: () -> Unit,
+    biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController,
     viewModel: SettingsViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -205,27 +210,69 @@ fun SettingsScreen(
             }
         }
 
-        // 4. Privacidade local
+        // 4. Privacidade e segurança (SQLCipher + Biometria/PIN)
         Card(modifier = Modifier.fillMaxWidth()) {
-            Row(
+            Column(
                 modifier = Modifier.padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Banco criptografado localmente",
-                        style = MaterialTheme.typography.titleSmall
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
                     )
-                    Text(
-                        text = "Seus dados nunca saem deste aparelho e ficam protegidos por criptografia SQLCipher com chave no Android Keystore.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Segurança e privacidade",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "Banco criptografado localmente (SQLCipher + Android Keystore).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Bloqueio por biometria / PIN",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = "Trava o app automaticamente ao ir para segundo plano e protege a tela de recentes.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = state.preferences.biometricLockEnabled,
+                        onCheckedChange = { targetEnabled ->
+                            if (!biometricAuthController.isAvailable()) {
+                                viewModel.onBiometricError(
+                                    "Configure uma biometria, PIN ou senha de tela no aparelho antes de ativar o bloqueio."
+                                )
+                                return@Switch
+                            }
+                            biometricAuthController.authenticate(
+                                title = if (targetEnabled) "Ativar bloqueio do Mashle" else "Desativar bloqueio do Mashle",
+                                subtitle = "Confirme sua identidade com biometria ou PIN do aparelho",
+                                onSuccess = { viewModel.onBiometricLockConfirmed(targetEnabled) },
+                                onError = { msg -> viewModel.onBiometricError(msg) }
+                            )
+                        }
                     )
                 }
             }

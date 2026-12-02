@@ -96,5 +96,5 @@ Ao criar uma tag de versão (ex.: `v0.1.0`), uma **Release** também é publicad
 - [x] **Etapa 7:** Histórico de registros com filtros, edição e exclusão com confirmação
 - [x] **Etapa 8:** Configurações (unidades, tema, editar meta e apagar todos os dados)
 - [x] **Etapa 9:** Criptografia do banco com SQLCipher + Android Keystore (com migração segura)
-- [ ] **Etapa 10:** Bloqueio nativo por biometria/PIN
+- [x] **Etapa 10:** Bloqueio nativo por biometria/PIN (`BiometricPrompt`) ao ir para segundo plano
 - [ ] **Etapa 11:** Testes unitários completos e revisão final de segurança

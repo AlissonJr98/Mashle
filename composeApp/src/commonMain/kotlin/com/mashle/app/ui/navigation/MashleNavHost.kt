@@ -26,6 +26,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.mashle.app.domain.security.BiometricAuthController
+import com.mashle.app.domain.security.UnavailableBiometricAuthController
 import com.mashle.app.ui.history.HistoryScreen
 import com.mashle.app.ui.home.HomeScreen
 import com.mashle.app.ui.measurement.MeasurementEntryScreen
@@ -66,7 +68,8 @@ private val bottomNavItems = listOf(
  */
 @Composable
 fun MashleNavHost(
-    startDestination: MashleRoute = MashleRoute.Home
+    startDestination: MashleRoute = MashleRoute.Home,
+    biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -157,6 +160,7 @@ fun MashleNavHost(
 
             composable<MashleRoute.Settings> {
                 SettingsScreen(
+                    biometricAuthController = biometricAuthController,
                     onAllDataCleared = {
                         navController.navigate(MashleRoute.Onboarding) {
                             popUpTo(0) { inclusive = true }
