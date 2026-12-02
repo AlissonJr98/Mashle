@@ -2,8 +2,10 @@ package com.mashle.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.ui.navigation.MashleNavHost
+import com.mashle.app.ui.navigation.MashleRoute
 import com.mashle.app.ui.theme.MashleTheme
 import com.mashle.app.ui.theme.ThemeViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -11,19 +13,31 @@ import org.koin.compose.viewmodel.koinViewModel
 /**
  * Ponto de entrada visual compartilhado do aplicativo Mashle.
  *
- * O Koin é inicializado uma única vez na classe Application (Android) ou no boot do iOS,
- * garantindo que girar a tela nunca recrie o banco de dados nem perca dependências.
+ * - Decide automaticamente se abre no Onboarding (primeiro acesso) ou no Início.
+ * - Aplica o tema Material 3 escolhido pelo usuário (Claro, Escuro ou Sistema).
+ * - Permite injetar sobreposições específicas de plataforma dentro do tema (como o diálogo
+ *   de atualização exclusivo de builds de teste).
  */
 @Composable
 fun App(
-    themeViewModel: ThemeViewModel = koinViewModel()
+    themeViewModel: ThemeViewModel = koinViewModel(),
+    overlay: @Composable () -> Unit = {}
 ) {
-    val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
+    val preferences by themeViewModel.preferences.collectAsStateWithLifecycle()
+    val userProfile by themeViewModel.userProfile.collectAsStateWithLifecycle()
 
-    MashleTheme(themeMode = themeMode) {
+    // Define a rota inicial apenas na abertura (a transição pós-onboarding ocorre pelo NavController)
+    val initialRoute = remember {
+        if (preferences.onboardingCompleted) MashleRoute.Home else MashleRoute.Onboarding
+    }
+
+    MashleTheme(themeMode = preferences.themeMode) {
         MashleNavHost(
-            themeMode = themeMode,
-            onThemeModeChange = themeViewModel::setThemeMode
+            preferences = preferences,
+            userProfile = userProfile,
+            onThemeModeChange = themeViewModel::setThemeMode,
+            startDestination = initialRoute
         )
+        overlay()
     }
 }

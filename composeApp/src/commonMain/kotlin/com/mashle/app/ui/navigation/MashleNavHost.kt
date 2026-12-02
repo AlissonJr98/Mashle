@@ -26,11 +26,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.mashle.app.domain.model.AppPreferences
 import com.mashle.app.domain.model.ThemeMode
+import com.mashle.app.domain.model.UserProfile
+import com.mashle.app.ui.onboarding.OnboardingScreen
 import com.mashle.app.ui.screens.EntryPlaceholderScreen
 import com.mashle.app.ui.screens.HistoryPlaceholderScreen
 import com.mashle.app.ui.screens.HomePlaceholderScreen
-import com.mashle.app.ui.screens.OnboardingPlaceholderScreen
 import com.mashle.app.ui.screens.SettingsPlaceholderScreen
 
 private data class BottomNavItem(
@@ -69,7 +71,8 @@ private val bottomNavItems = listOf(
  */
 @Composable
 fun MashleNavHost(
-    themeMode: ThemeMode,
+    preferences: AppPreferences,
+    userProfile: UserProfile?,
     onThemeModeChange: (ThemeMode) -> Unit,
     startDestination: MashleRoute = MashleRoute.Home
 ) {
@@ -95,7 +98,6 @@ fun MashleNavHost(
                             selected = isSelected,
                             onClick = {
                                 navController.navigate(item.route) {
-                                    // Evita empilhar várias cópias da mesma aba no histórico do botão Voltar
                                     popUpTo(navController.graph.findStartDestination().id) {
                                         saveState = true
                                     }
@@ -124,8 +126,8 @@ fun MashleNavHost(
                 .padding(innerPadding)
         ) {
             composable<MashleRoute.Onboarding> {
-                OnboardingPlaceholderScreen(
-                    onFinishOnboarding = {
+                OnboardingScreen(
+                    onOnboardingCompleted = {
                         navController.navigate(MashleRoute.Home) {
                             popUpTo<MashleRoute.Onboarding> { inclusive = true }
                         }
@@ -135,14 +137,13 @@ fun MashleNavHost(
 
             composable<MashleRoute.Home> {
                 HomePlaceholderScreen(
+                    userProfile = userProfile,
+                    preferences = preferences,
                     onAddWeightClick = {
                         navController.navigate(MashleRoute.AddWeight())
                     },
                     onAddMeasurementClick = {
                         navController.navigate(MashleRoute.AddMeasurement())
-                    },
-                    onPreviewOnboardingClick = {
-                        navController.navigate(MashleRoute.Onboarding)
                     }
                 )
             }
@@ -153,7 +154,7 @@ fun MashleNavHost(
 
             composable<MashleRoute.Settings> {
                 SettingsPlaceholderScreen(
-                    themeMode = themeMode,
+                    themeMode = preferences.themeMode,
                     onThemeModeChange = onThemeModeChange
                 )
             }

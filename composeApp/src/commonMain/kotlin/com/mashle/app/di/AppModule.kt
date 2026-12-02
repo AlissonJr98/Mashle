@@ -10,6 +10,7 @@ import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
+import com.mashle.app.ui.onboarding.OnboardingViewModel
 import com.mashle.app.ui.theme.ThemeViewModel
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
@@ -38,6 +39,7 @@ val appModule = module {
 
     // ViewModels
     viewModelOf(::ThemeViewModel)
+    viewModelOf(::OnboardingViewModel)
 }
 
 /**

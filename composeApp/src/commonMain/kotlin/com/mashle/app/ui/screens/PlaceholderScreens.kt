@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -23,28 +22,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.mashle.app.domain.model.AppPreferences
 import com.mashle.app.domain.model.ThemeMode
-import com.mashle.app.getPlatformName
+import com.mashle.app.domain.model.UserProfile
+import com.mashle.app.domain.util.UnitConverter
 
 /**
- * Telas provisórias (placeholders) criadas na Etapa 1 para validar:
- * 1) O tema Material 3 (modo claro e escuro).
- * 2) A navegação tipada entre todas as telas do MVP.
- *
- * A cada próxima etapa, substituiremos estas telas provisórias pelas telas definitivas.
+ * Telas provisórias das etapas futuras.
+ * A tela inicial já lê o perfil real salvo no Onboarding para confirmar a gravação no banco.
  */
 
 @Composable
 fun HomePlaceholderScreen(
+    userProfile: UserProfile?,
+    preferences: AppPreferences,
     onAddWeightClick: () -> Unit,
-    onAddMeasurementClick: () -> Unit,
-    onPreviewOnboardingClick: () -> Unit
+    onAddMeasurementClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -53,14 +50,9 @@ fun HomePlaceholderScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "Mashle",
+            text = if (userProfile != null) "Olá, ${userProfile.name}!" else "Mashle",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = "Etapa 1 pronta • Rodando em ${getPlatformName()}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Card(
@@ -73,16 +65,37 @@ fun HomePlaceholderScreen(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = "Resumo do peso e IMC",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Text(
-                    text = "Aqui exibiremos seu peso atual, IMC, progresso até a meta e gráfico de evolução nas próximas etapas.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                if (userProfile != null) {
+                    val targetFormatted = UnitConverter.formatWeight(
+                        weightKg = userProfile.targetWeightKg,
+                        unit = preferences.weightUnit
+                    )
+                    val heightFormatted = UnitConverter.formatLength(
+                        lengthCm = userProfile.heightCm,
+                        unit = preferences.lengthUnit
+                    )
+                    Text(
+                        text = "Perfil salvo no aparelho",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = "Meta: $targetFormatted • Altura: $heightFormatted",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = "Na Etapa 4 vamos registrar seu primeiro peso e na Etapa 6 mostraremos seu IMC e gráfico aqui.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                } else {
+                    Text(
+                        text = "Carregando perfil...",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
             }
         }
 
@@ -113,10 +126,6 @@ fun HomePlaceholderScreen(
                 Spacer(modifier = Modifier.padding(horizontal = 4.dp))
                 Text("Medidas")
             }
-        }
-
-        TextButton(onClick = onPreviewOnboardingClick) {
-            Text("Pré-visualizar rota de Onboarding")
         }
     }
 }
@@ -168,11 +177,6 @@ fun SettingsPlaceholderScreen(
                     text = "Aparência (Tema Material 3)",
                     style = MaterialTheme.typography.titleMedium
                 )
-                Text(
-                    text = "Teste alternar entre Claro, Escuro e Sistema agora mesmo:",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = themeMode == ThemeMode.SYSTEM,
@@ -198,35 +202,6 @@ fun SettingsPlaceholderScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-    }
-}
-
-@Composable
-fun OnboardingPlaceholderScreen(
-    onFinishOnboarding: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = "Bem-vindo ao Mashle",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "Na Etapa 3, aqui você informará seu nome, data de nascimento, sexo, altura, meta de peso e unidades.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        Button(onClick = onFinishOnboarding) {
-            Text("Ir para o Início")
-        }
     }
 }
 
