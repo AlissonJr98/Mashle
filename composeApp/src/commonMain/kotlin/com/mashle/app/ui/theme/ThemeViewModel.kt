@@ -3,9 +3,11 @@ package com.mashle.app.ui.theme
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mashle.app.domain.model.AppPreferences
+import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.UserProfile
 import com.mashle.app.domain.model.WeightEntry
+import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
@@ -15,13 +17,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * ViewModel global do aplicativo para tema, preferências (unidades/onboarding),
- * perfil atual e resumo rápido do último peso (enquanto a tela inicial completa chega na Etapa 6).
+ * ViewModel global do aplicativo para tema, preferências e resumo rápido da tela inicial.
  */
 class ThemeViewModel(
     private val preferencesRepository: PreferencesRepository,
     userProfileRepository: UserProfileRepository,
-    weightRepository: WeightRepository
+    weightRepository: WeightRepository,
+    measurementRepository: MeasurementRepository
 ) : ViewModel() {
 
     val preferences: StateFlow<AppPreferences> = preferencesRepository
@@ -41,6 +43,15 @@ class ThemeViewModel(
         )
 
     val latestWeight: StateFlow<WeightEntry?> = weightRepository
+        .observeAll()
+        .map { it.firstOrNull() }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null
+        )
+
+    val latestMeasurement: StateFlow<MeasurementEntry?> = measurementRepository
         .observeAll()
         .map { it.firstOrNull() }
         .stateIn(

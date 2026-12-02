@@ -27,11 +27,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.mashle.app.domain.model.AppPreferences
+import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.UserProfile
 import com.mashle.app.domain.model.WeightEntry
+import com.mashle.app.ui.measurement.MeasurementEntryScreen
 import com.mashle.app.ui.onboarding.OnboardingScreen
-import com.mashle.app.ui.screens.EntryPlaceholderScreen
 import com.mashle.app.ui.screens.HistoryPlaceholderScreen
 import com.mashle.app.ui.screens.HomePlaceholderScreen
 import com.mashle.app.ui.screens.SettingsPlaceholderScreen
@@ -73,6 +74,7 @@ fun MashleNavHost(
     preferences: AppPreferences,
     userProfile: UserProfile?,
     latestWeight: WeightEntry?,
+    latestMeasurement: MeasurementEntry?,
     onThemeModeChange: (ThemeMode) -> Unit,
     startDestination: MashleRoute = MashleRoute.Home
 ) {
@@ -140,6 +142,7 @@ fun MashleNavHost(
                     userProfile = userProfile,
                     preferences = preferences,
                     latestWeight = latestWeight,
+                    latestMeasurement = latestMeasurement,
                     onAddWeightClick = {
                         navController.navigate(MashleRoute.AddWeight())
                     },
@@ -170,10 +173,8 @@ fun MashleNavHost(
 
             composable<MashleRoute.AddMeasurement> { entry ->
                 val route = entry.toRoute<MashleRoute.AddMeasurement>()
-                val title = if (route.entryId == null) "Registrar Medidas" else "Editar Medidas"
-                EntryPlaceholderScreen(
-                    title = title,
-                    description = "Na Etapa 5, aqui você registrará cintura, quadril, peito, braço, coxa e pescoço.",
+                MeasurementEntryScreen(
+                    entryId = route.entryId,
                     onBackClick = { navController.popBackStack() }
                 )
             }

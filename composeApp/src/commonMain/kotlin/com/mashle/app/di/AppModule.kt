@@ -10,6 +10,7 @@ import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
+import com.mashle.app.ui.measurement.MeasurementEntryViewModel
 import com.mashle.app.ui.onboarding.OnboardingViewModel
 import com.mashle.app.ui.theme.ThemeViewModel
 import com.mashle.app.ui.weight.WeightEntryViewModel
@@ -46,6 +47,13 @@ val appModule = module {
         WeightEntryViewModel(
             entryId = params.getOrNull(),
             weightRepository = get(),
+            preferencesRepository = get()
+        )
+    }
+    viewModel { params ->
+        MeasurementEntryViewModel(
+            entryId = params.getOrNull(),
+            measurementRepository = get(),
             preferencesRepository = get()
         )
     }

@@ -7,26 +7,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mashle.app.domain.model.AppPreferences
+import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.UserProfile
 import com.mashle.app.domain.model.WeightEntry
@@ -34,8 +32,8 @@ import com.mashle.app.domain.util.DateTimeUtils
 import com.mashle.app.domain.util.UnitConverter
 
 /**
- * Telas provisórias das etapas futuras.
- * A tela inicial já lê o perfil e o último peso salvos no banco SQLDelight.
+ * Telas provisórias das etapas 6, 7 e 8.
+ * A tela inicial já exibe os últimos dados reais de peso e medidas salvos no banco local.
  */
 
 @Composable
@@ -43,12 +41,14 @@ fun HomePlaceholderScreen(
     userProfile: UserProfile?,
     preferences: AppPreferences,
     latestWeight: WeightEntry?,
+    latestMeasurement: MeasurementEntry?,
     onAddWeightClick: () -> Unit,
     onAddMeasurementClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -106,7 +106,7 @@ fun HomePlaceholderScreen(
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
-                        text = "Sua meta é $targetFormatted. Toque em \"Peso\" abaixo para fazer seu primeiro registro!",
+                        text = "Sua meta é $targetFormatted. Toque em \"Peso\" abaixo para começar!",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -115,6 +115,38 @@ fun HomePlaceholderScreen(
                         text = "Carregando perfil...",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+        }
+
+        if (latestMeasurement != null) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Últimas medidas corporais",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = DateTimeUtils.formatDateTimeBr(latestMeasurement.recordedAtEpochMillis),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val unit = preferences.lengthUnit
+                    val parts = buildList {
+                        latestMeasurement.waistCm?.let { add("Cintura: ${UnitConverter.formatLength(it, unit)}") }
+                        latestMeasurement.hipCm?.let { add("Quadril: ${UnitConverter.formatLength(it, unit)}") }
+                        latestMeasurement.chestCm?.let { add("Peito: ${UnitConverter.formatLength(it, unit)}") }
+                        latestMeasurement.armCm?.let { add("Braço: ${UnitConverter.formatLength(it, unit)}") }
+                        latestMeasurement.thighCm?.let { add("Coxa: ${UnitConverter.formatLength(it, unit)}") }
+                        latestMeasurement.neckCm?.let { add("Pescoço: ${UnitConverter.formatLength(it, unit)}") }
+                    }
+                    Text(
+                        text = parts.joinToString(" • "),
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -223,43 +255,5 @@ fun SettingsPlaceholderScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun EntryPlaceholderScreen(
-    title: String,
-    description: String,
-    onBackClick: () -> Unit
-) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(text = title) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Voltar"
-                        )
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
