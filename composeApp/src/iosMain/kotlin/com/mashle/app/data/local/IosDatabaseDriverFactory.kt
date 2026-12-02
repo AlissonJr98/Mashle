@@ -11,6 +11,6 @@ class IosDatabaseDriverFactory : DatabaseDriverFactory {
     override fun createDriver(): SqlDriver =
         NativeSqliteDriver(
             schema = MashleDatabase.Schema,
-            name = DATABASE_NAME
+            name = ENCRYPTED_DATABASE_NAME
         )
 }

@@ -5,12 +5,12 @@ import app.cash.sqldelight.db.SqlDriver
 /**
  * Fábrica multiplataforma responsável por abrir o driver do banco SQLite local.
  *
- * Usar uma interface aqui permite que, na Etapa 9, ativemos a criptografia
- * com SQLCipher + Android Keystore apenas no androidMain, sem alterar nenhuma
- * tela, ViewModel ou repositório.
+ * No Android, utiliza SQLCipher + Android Keystore para criptografar 100% do arquivo.
+ * No iOS, já está estruturada para usar o driver nativo (com criptografia iOS no futuro).
  */
 interface DatabaseDriverFactory {
     fun createDriver(): SqlDriver
 }
 
-internal const val DATABASE_NAME = "mashle.db"
+internal const val LEGACY_PLAIN_DATABASE_NAME = "mashle.db"
+internal const val ENCRYPTED_DATABASE_NAME = "mashle_encrypted.db"

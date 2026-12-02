@@ -66,6 +66,7 @@ kotlin {
 
         androidMain.dependencies {
             implementation(libs.sqldelight.android.driver)
+            implementation(libs.sqlcipher.android)
             implementation(libs.koin.android)
         }
 

@@ -219,11 +219,11 @@ fun SettingsScreen(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Armazenamento 100% local",
+                        text = "Banco criptografado localmente",
                         style = MaterialTheme.typography.titleSmall
                     )
                     Text(
-                        text = "Seus dados nunca saem deste aparelho. Nas próximas etapas ativaremos criptografia SQLCipher e bloqueio por biometria.",
+                        text = "Seus dados nunca saem deste aparelho e ficam protegidos por criptografia SQLCipher com chave no Android Keystore.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
