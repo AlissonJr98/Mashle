@@ -10,6 +10,7 @@ import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
+import com.mashle.app.ui.home.HomeViewModel
 import com.mashle.app.ui.measurement.MeasurementEntryViewModel
 import com.mashle.app.ui.onboarding.OnboardingViewModel
 import com.mashle.app.ui.theme.ThemeViewModel
@@ -23,9 +24,6 @@ import org.koin.dsl.module
 
 /**
  * Módulo compartilhado do Koin (Injeção de Dependências).
- *
- * Liga as interfaces da camada domain às implementações reais da camada data,
- * e registra os ViewModels da camada ui.
  */
 val appModule = module {
     // Banco de dados local (instância única compartilhada por todo o app)
@@ -43,6 +41,7 @@ val appModule = module {
     // ViewModels
     viewModelOf(::ThemeViewModel)
     viewModelOf(::OnboardingViewModel)
+    viewModelOf(::HomeViewModel)
     viewModel { params ->
         WeightEntryViewModel(
             entryId = params.getOrNull(),

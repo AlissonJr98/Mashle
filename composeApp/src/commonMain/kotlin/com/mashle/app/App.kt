@@ -19,9 +19,6 @@ fun App(
     overlay: @Composable () -> Unit = {}
 ) {
     val preferences by themeViewModel.preferences.collectAsStateWithLifecycle()
-    val userProfile by themeViewModel.userProfile.collectAsStateWithLifecycle()
-    val latestWeight by themeViewModel.latestWeight.collectAsStateWithLifecycle()
-    val latestMeasurement by themeViewModel.latestMeasurement.collectAsStateWithLifecycle()
 
     val initialRoute = remember {
         if (preferences.onboardingCompleted) MashleRoute.Home else MashleRoute.Onboarding
@@ -30,9 +27,6 @@ fun App(
     MashleTheme(themeMode = preferences.themeMode) {
         MashleNavHost(
             preferences = preferences,
-            userProfile = userProfile,
-            latestWeight = latestWeight,
-            latestMeasurement = latestMeasurement,
             onThemeModeChange = themeViewModel::setThemeMode,
             startDestination = initialRoute
         )

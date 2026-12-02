@@ -27,14 +27,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.mashle.app.domain.model.AppPreferences
-import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.ThemeMode
-import com.mashle.app.domain.model.UserProfile
-import com.mashle.app.domain.model.WeightEntry
+import com.mashle.app.ui.home.HomeScreen
 import com.mashle.app.ui.measurement.MeasurementEntryScreen
 import com.mashle.app.ui.onboarding.OnboardingScreen
 import com.mashle.app.ui.screens.HistoryPlaceholderScreen
-import com.mashle.app.ui.screens.HomePlaceholderScreen
 import com.mashle.app.ui.screens.SettingsPlaceholderScreen
 import com.mashle.app.ui.weight.WeightEntryScreen
 
@@ -72,9 +69,6 @@ private val bottomNavItems = listOf(
 @Composable
 fun MashleNavHost(
     preferences: AppPreferences,
-    userProfile: UserProfile?,
-    latestWeight: WeightEntry?,
-    latestMeasurement: MeasurementEntry?,
     onThemeModeChange: (ThemeMode) -> Unit,
     startDestination: MashleRoute = MashleRoute.Home
 ) {
@@ -138,11 +132,7 @@ fun MashleNavHost(
             }
 
             composable<MashleRoute.Home> {
-                HomePlaceholderScreen(
-                    userProfile = userProfile,
-                    preferences = preferences,
-                    latestWeight = latestWeight,
-                    latestMeasurement = latestMeasurement,
+                HomeScreen(
                     onAddWeightClick = {
                         navController.navigate(MashleRoute.AddWeight())
                     },
