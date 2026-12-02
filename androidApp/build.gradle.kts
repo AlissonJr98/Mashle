@@ -12,8 +12,8 @@ android {
         applicationId = "com.mashle.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 15
-        versionName = "2.2.1"
+        versionCode = 16
+        versionName = "2.3.0"
     }
 
     buildTypes {

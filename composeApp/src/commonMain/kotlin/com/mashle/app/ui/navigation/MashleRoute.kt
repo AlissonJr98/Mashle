@@ -26,6 +26,10 @@ sealed interface MashleRoute {
     @Serializable
     data object History : MashleRoute
 
+    /** Amigos, convites e feed de conquistas com reações. */
+    @Serializable
+    data object Friends : MashleRoute
+
     /** Perfil social (@usuario), controles de privacidade e conquistas. */
     @Serializable
     data object Profile : MashleRoute

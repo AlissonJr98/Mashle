@@ -5,9 +5,11 @@ import com.mashle.app.data.local.AndroidDatabaseDriverFactory
 import com.mashle.app.data.local.DatabaseDriverFactory
 import com.mashle.app.data.repository.FirebaseAuthRepository
 import com.mashle.app.data.repository.FirestoreCloudSyncRepository
+import com.mashle.app.data.repository.FirestoreFriendsRepository
 import com.mashle.app.data.repository.FirestoreSocialProfileRepository
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
+import com.mashle.app.domain.repository.FriendsRepository
 import com.mashle.app.domain.repository.SocialProfileRepository
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
@@ -44,6 +46,13 @@ actual fun platformModule(): Module = module {
         FirestoreSocialProfileRepository(authRepository = get())
     }
 
+    single<FriendsRepository> {
+        FirestoreFriendsRepository(
+            authRepository = get(),
+            socialProfileRepository = get()
+        )
+    }
+
     single<CloudSyncRepository> {
         FirestoreCloudSyncRepository(
             authRepository = get(),
@@ -51,7 +60,8 @@ actual fun platformModule(): Module = module {
             weightRepository = get(),
             measurementRepository = get(),
             preferencesRepository = get(),
-            socialProfileRepository = get()
+            socialProfileRepository = get(),
+            friendsRepository = get()
         )
     }
 }

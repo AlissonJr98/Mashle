@@ -8,6 +8,7 @@ import com.mashle.app.domain.model.UserProfile
 import com.mashle.app.domain.model.WeightEntry
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
+import com.mashle.app.domain.repository.FriendsRepository
 import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.SocialProfileRepository
@@ -41,7 +42,8 @@ class FirestoreCloudSyncRepository(
     private val weightRepository: WeightRepository,
     private val measurementRepository: MeasurementRepository,
     private val preferencesRepository: PreferencesRepository,
-    private val socialProfileRepository: SocialProfileRepository
+    private val socialProfileRepository: SocialProfileRepository,
+    private val friendsRepository: FriendsRepository
 ) : CloudSyncRepository {
 
     private val firestore get() = Firebase.firestore
@@ -177,8 +179,9 @@ class FirestoreCloudSyncRepository(
                 val measureDocs = userDoc.collection(COL_MEASUREMENTS).get().await()
                 deleteDocumentsInChunks(measureDocs.documents.map { it.reference })
 
-                // Apaga perfil privado e perfil social
+                // Apaga perfil privado, amizades/reações e perfil social
                 userDoc.collection(COL_PRIVATE).document(DOC_PROFILE).delete().await()
+                friendsRepository.clearAllMyFriendships()
                 socialProfileRepository.deleteMySocialProfile()
             }
         }

@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // ===============================================================
-// Assumed Data Model (Modelo de Dados Assumido — Mashle Etapas 13 e 14)
+// Assumed Data Model (Modelo de Dados Assumido — Mashle Etapas 13, 14 e 15)
 // ===============================================================
 //
 // ETAPA 13 — Sincronização privada em nuvem (Cloud Firestore):
@@ -49,7 +49,7 @@ rules_version = '2';
 // 4. Coleção: /publicProfiles/{uid}
 //    Document ID: {uid} (UID do Firebase Auth do proprietário)
 //    Leitura: proprietário autenticado OU qualquer usuário autenticado quando
-//             discoverableByUsername == true (para busca de amigos na Etapa 15).
+//             discoverableByUsername == true OU amigo aceito (Etapa 15).
 //    Escrita/Exclusão: estritamente owner-only com validação de esquema e privacidade.
 //    Campos obrigatórios (nenhum campo extra permitido):
 //      - uid: string (obrigatório, imutável, == {uid}) — UID do proprietário
@@ -80,6 +80,39 @@ rules_version = '2';
 //    Campos obrigatórios (nenhum campo extra permitido):
 //      - uid: string (obrigatório, imutável, == request.auth.uid) — dono do username
 //      - updatedAtEpochMillis: int (obrigatório, > 0) — timestamp UTC da reserva
+//
+// ETAPA 15 — Amizades (convites/aceite) e reações em conquistas (cheers):
+// Sem PII privada; acesso estritamente limitado a participantes e amigos aceitos.
+//
+// 6. Subcoleção: /publicProfiles/{uid}/cheers/{cheerId}
+//    Document ID: {senderUid}_{achievementId} (1 reação por amigo por conquista)
+//    Leitura: proprietário do perfil ({uid}) OU amigo aceito.
+//    Criação/Atualização: amigo aceito (exceto o próprio dono do perfil),
+//                         apenas para seu próprio {senderUid}.
+//    Exclusão: proprietário do perfil ({uid}) OU autor da reação (`senderUid`).
+//    Campos obrigatórios (nenhum campo extra permitido):
+//      - senderUid: string (obrigatório, imutável, == request.auth.uid) — UID do amigo
+//      - senderName: string (obrigatório, 1..60 caracteres) — nome exibido do amigo
+//      - achievementId: string (obrigatório, imutável, ^[A-Z0-9_]{3,30}$) — ID da conquista
+//      - emoji: string (obrigatório, em ['👏', '🔥', '💪']) — emoji da reação
+//      - createdAtEpochMillis: int (obrigatório, > 0) — timestamp UTC da reação
+//
+// 7. Coleção: /friendships/{pairId}
+//    Document ID: {min(uid1,uid2)}_{max(uid1,uid2)} (ID determinístico canônico)
+//    Leitura (`list`): apenas participantes (`request.auth.uid in resource.data.participants`).
+//    Leitura (`get`): participantes do documento existente, ou verificação de existência
+//                     de par próprio quando o documento ainda não existe.
+//    Criação: usuário autenticado enviando convite (`status == 'PENDING'`, `requesterUid == auth.uid`).
+//    Atualização: apenas o destinatário (`recipientUid`) aceitando convite pendente
+//                 (`PENDING` -> `ACCEPTED`), com demais campos imutáveis.
+//    Exclusão: qualquer um dos dois participantes (cancelar, recusar ou desfazer amizade).
+//    Campos obrigatórios (nenhum campo extra permitido):
+//      - participants: list<string> (obrigatório, imutável, 2 UIDs ordenados, 1..128 chars cada)
+//      - requesterUid: string (obrigatório, imutável, in participants, == auth.uid na criação)
+//      - recipientUid: string (obrigatório, imutável, in participants, != requesterUid)
+//      - status: string (obrigatório, 'PENDING' na criação; transição única para 'ACCEPTED')
+//      - createdAtEpochMillis: int (obrigatório, imutável, > 0) — timestamp UTC do convite
+//      - updatedAtEpochMillis: int (obrigatório, > 0; >= createdAtEpochMillis no aceite)
 //
 // ===============================================================
 
@@ -209,6 +242,19 @@ service cloud.firestore {
              data.currentWeightKg == null ||
              (data.shareCurrentWeight == true &&
               isNumberInRange(data.currentWeightKg, 20, 400));
+    }
+
+    // Gera o ID canônico determinístico de um par de amizade (Etapa 15).
+    function friendshipPairId(uid1, uid2) {
+      return (uid1 < uid2) ? (uid1 + '_' + uid2) : (uid2 + '_' + uid1);
+    }
+
+    // Verifica se existe uma amizade aceita (`status == 'ACCEPTED'`) entre dois UIDs (Etapa 15).
+    function isAcceptedFriend(uid1, uid2) {
+      let pairId = friendshipPairId(uid1, uid2);
+      return uid1 != uid2 &&
+             exists(/databases/$(database)/documents/friendships/$(pairId)) &&
+             get(/databases/$(database)/documents/friendships/$(pairId)).data.status == 'ACCEPTED';
     }
 
     // ===============================================================
@@ -367,6 +413,88 @@ service cloud.firestore {
              isPositiveInt(data.updatedAtEpochMillis);
     }
 
+    // Valida uma reação (cheer) em /publicProfiles/{uid}/cheers/{cheerId} (Etapa 15).
+    function isValidCheer(data, cheerId) {
+      let cheerFields = [
+        'senderUid',
+        'senderName',
+        'achievementId',
+        'emoji',
+        'createdAtEpochMillis'
+      ];
+      return hasOnlyAllowedFields(data, cheerFields) &&
+             hasRequiredFields(data, cheerFields) &&
+             data.senderUid is string &&
+             data.senderUid == request.auth.uid &&
+             data.senderName is string &&
+             data.senderName.size() >= 1 &&
+             data.senderName.size() <= 60 &&
+             data.achievementId is string &&
+             data.achievementId.size() >= 3 &&
+             data.achievementId.size() <= 30 &&
+             data.achievementId.matches('^[A-Z0-9_]{3,30}$') &&
+             cheerId == data.senderUid + '_' + data.achievementId &&
+             data.emoji is string &&
+             data.emoji in ['👏', '🔥', '💪'] &&
+             isPositiveInt(data.createdAtEpochMillis);
+    }
+
+    // Valida a criação de um convite de amizade em /friendships/{pairId} (Etapa 15).
+    function isValidFriendshipCreate(data, pairId) {
+      let friendshipFields = [
+        'participants',
+        'requesterUid',
+        'recipientUid',
+        'status',
+        'createdAtEpochMillis',
+        'updatedAtEpochMillis'
+      ];
+      return hasOnlyAllowedFields(data, friendshipFields) &&
+             hasRequiredFields(data, friendshipFields) &&
+             data.participants is list &&
+             data.participants.size() == 2 &&
+             data.participants[0] is string &&
+             data.participants[1] is string &&
+             data.participants[0].size() >= 1 &&
+             data.participants[0].size() <= 128 &&
+             data.participants[1].size() >= 1 &&
+             data.participants[1].size() <= 128 &&
+             data.participants[0] < data.participants[1] &&
+             pairId == data.participants[0] + '_' + data.participants[1] &&
+             data.requesterUid is string &&
+             data.requesterUid == request.auth.uid &&
+             data.requesterUid in data.participants &&
+             data.recipientUid is string &&
+             data.recipientUid in data.participants &&
+             data.recipientUid != data.requesterUid &&
+             data.status is string &&
+             data.status == 'PENDING' &&
+             isPositiveInt(data.createdAtEpochMillis) &&
+             isPositiveInt(data.updatedAtEpochMillis);
+    }
+
+    // Valida o aceite de um convite pendente em /friendships/{pairId} (Etapa 15).
+    function isValidFriendshipAccept(newData, oldData) {
+      let friendshipFields = [
+        'participants',
+        'requesterUid',
+        'recipientUid',
+        'status',
+        'createdAtEpochMillis',
+        'updatedAtEpochMillis'
+      ];
+      return hasOnlyAllowedFields(newData, friendshipFields) &&
+             hasRequiredFields(newData, friendshipFields) &&
+             newData.participants == oldData.participants &&
+             newData.requesterUid == oldData.requesterUid &&
+             newData.recipientUid == oldData.recipientUid &&
+             newData.createdAtEpochMillis == oldData.createdAtEpochMillis &&
+             newData.status is string &&
+             newData.status == 'ACCEPTED' &&
+             isPositiveInt(newData.updatedAtEpochMillis) &&
+             newData.updatedAtEpochMillis >= oldData.createdAtEpochMillis;
+    }
+
     // ===============================================================
     // Regras de Acesso por Caminho — Etapa 13 (Privado / Owner-Only)
     // ===============================================================
@@ -398,15 +526,40 @@ service cloud.firestore {
 
     // 4. Perfil social público (opt-in; sem PII privada).
     //    - Proprietário sempre pode ler/criar/atualizar/excluir o próprio perfil.
-    //    - Outros usuários autenticados só podem ler se `discoverableByUsername == true`.
+    //    - Outros usuários autenticados podem ler se `discoverableByUsername == true`
+    //      OU se forem amigos aceitos (`isAcceptedFriend`).
     match /publicProfiles/{uid} {
       allow read: if isAuthenticated() &&
-                     (request.auth.uid == uid || resource.data.discoverableByUsername == true);
+                     (isOwner(uid) ||
+                      resource.data.discoverableByUsername == true ||
+                      isAcceptedFriend(request.auth.uid, uid));
       allow delete: if isOwner(uid);
       allow create: if isOwner(uid) && isValidPublicProfile(request.resource.data, uid);
       allow update: if isOwner(uid) &&
                        request.resource.data.uid == resource.data.uid &&
                        isValidPublicProfile(request.resource.data, uid);
+
+      // 6. Reações em conquistas (cheers) — Etapa 15.
+      //    - Leitura: proprietário do perfil ou amigo aceito.
+      //    - Criação/Atualização: apenas amigo aceito (não o dono), para seu próprio senderUid.
+      //    - Exclusão: proprietário do perfil ou autor da reação.
+      match /cheers/{cheerId} {
+        allow read: if isAuthenticated() &&
+                       (isOwner(uid) || isAcceptedFriend(request.auth.uid, uid));
+        allow create: if isAuthenticated() &&
+                         !isOwner(uid) &&
+                         isAcceptedFriend(request.auth.uid, uid) &&
+                         isValidCheer(request.resource.data, cheerId);
+        allow update: if isAuthenticated() &&
+                         !isOwner(uid) &&
+                         isAcceptedFriend(request.auth.uid, uid) &&
+                         resource.data.senderUid == request.auth.uid &&
+                         request.resource.data.senderUid == resource.data.senderUid &&
+                         request.resource.data.achievementId == resource.data.achievementId &&
+                         isValidCheer(request.resource.data, cheerId);
+        allow delete: if isAuthenticated() &&
+                         (isOwner(uid) || resource.data.senderUid == request.auth.uid);
+      }
     }
 
     // 5. Reserva única de @username.
@@ -420,6 +573,36 @@ service cloud.firestore {
                        isValidUsernameReservation(request.resource.data, username);
       allow update: if false;
       allow delete: if isDocOwner();
+    }
+
+    // ===============================================================
+    // Regras de Acesso por Caminho — Etapa 15 (Amizades)
+    // ===============================================================
+
+    // 7. Relacionamentos de amizade e convites (/friendships/{pairId}).
+    //    - `list`: apenas documentos onde `request.auth.uid in resource.data.participants`.
+    //    - `get`: participantes do documento existente, ou verificação de existência de par
+    //      próprio (permite checar se já existe convite antes de criar).
+    //    - `create`: apenas convite `PENDING` criado pelo próprio `requesterUid`.
+    //    - `update`: apenas o destinatário (`recipientUid`) aceitando convite `PENDING` -> `ACCEPTED`.
+    //    - `delete`: qualquer um dos dois participantes (cancelar, recusar ou desfazer amizade).
+    match /friendships/{pairId} {
+      allow get: if isAuthenticated() &&
+                    (resource == null
+                      ? (pairId != request.auth.uid + '_' + request.auth.uid &&
+                         (pairId.matches('^' + request.auth.uid + '_[^_]+$') ||
+                          pairId.matches('^[^_]+_' + request.auth.uid + '$')))
+                      : (request.auth.uid in resource.data.participants));
+      allow list: if isAuthenticated() &&
+                     request.auth.uid in resource.data.participants;
+      allow create: if isAuthenticated() &&
+                       isValidFriendshipCreate(request.resource.data, pairId);
+      allow update: if isAuthenticated() &&
+                       request.auth.uid == resource.data.recipientUid &&
+                       resource.data.status == 'PENDING' &&
+                       isValidFriendshipAccept(request.resource.data, resource.data);
+      allow delete: if isAuthenticated() &&
+                       request.auth.uid in resource.data.participants;
     }
 
     // ===============================================================

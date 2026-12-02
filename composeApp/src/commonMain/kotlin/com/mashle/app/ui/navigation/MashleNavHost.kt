@@ -3,10 +3,12 @@ package com.mashle.app.ui.navigation
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
@@ -33,6 +35,7 @@ import com.mashle.app.domain.security.GoogleSignInController
 import com.mashle.app.domain.security.UnavailableBiometricAuthController
 import com.mashle.app.domain.security.UnavailableGoogleSignInController
 import com.mashle.app.ui.auth.AuthScreen
+import com.mashle.app.ui.friends.FriendsScreen
 import com.mashle.app.ui.history.HistoryScreen
 import com.mashle.app.ui.home.HomeScreen
 import com.mashle.app.ui.measurement.MeasurementEntryScreen
@@ -60,6 +63,12 @@ private val bottomNavItems = listOf(
         label = "Histórico",
         selectedIcon = Icons.Filled.History,
         unselectedIcon = Icons.Outlined.History
+    ),
+    BottomNavItem(
+        route = MashleRoute.Friends,
+        label = "Amigos",
+        selectedIcon = Icons.Filled.Group,
+        unselectedIcon = Icons.Outlined.Group
     ),
     BottomNavItem(
         route = MashleRoute.Profile,
@@ -185,6 +194,20 @@ fun MashleNavHost(
                     },
                     onAddMeasurement = {
                         navController.navigate(MashleRoute.AddMeasurement())
+                    }
+                )
+            }
+
+            composable<MashleRoute.Friends> {
+                FriendsScreen(
+                    onGoToProfileClick = {
+                        navController.navigate(MashleRoute.Profile) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 )
             }

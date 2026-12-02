@@ -4,9 +4,11 @@ import com.mashle.app.data.local.DatabaseDriverFactory
 import com.mashle.app.data.local.IosDatabaseDriverFactory
 import com.mashle.app.data.repository.IosAuthRepository
 import com.mashle.app.data.repository.IosCloudSyncRepository
+import com.mashle.app.data.repository.IosFriendsRepository
 import com.mashle.app.data.repository.IosSocialProfileRepository
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
+import com.mashle.app.domain.repository.FriendsRepository
 import com.mashle.app.domain.repository.SocialProfileRepository
 import com.russhwolf.settings.NSUserDefaultsSettings
 import com.russhwolf.settings.Settings
@@ -32,6 +34,10 @@ actual fun platformModule(): Module = module {
 
     single<SocialProfileRepository> {
         IosSocialProfileRepository()
+    }
+
+    single<FriendsRepository> {
+        IosFriendsRepository()
     }
 
     single<CloudSyncRepository> {
