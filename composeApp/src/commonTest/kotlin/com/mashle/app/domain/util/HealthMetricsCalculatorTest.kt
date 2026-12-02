@@ -24,11 +24,24 @@ class HealthMetricsCalculatorTest {
         assertEquals(BmiCategory.OBESE_1, HealthMetricsCalculator.calculateBmi(98.0, 175.0)?.category)
         assertEquals(BmiCategory.OBESE_2, HealthMetricsCalculator.calculateBmi(112.0, 175.0)?.category)
         assertEquals(BmiCategory.OBESE_3, HealthMetricsCalculator.calculateBmi(130.0, 175.0)?.category)
+    }
 
-        // Entradas inválidas nunca travam
+    @Test
+    fun validaFronteirasExatasDeImcEEntradasInvalidas() {
+        // Para altura de 100 cm (1 m), o IMC é numericamente igual ao peso em kg
+        assertEquals(BmiCategory.UNDERWEIGHT, HealthMetricsCalculator.calculateBmi(18.49, 100.0)?.category)
+        assertEquals(BmiCategory.NORMAL, HealthMetricsCalculator.calculateBmi(18.5, 100.0)?.category)
+        assertEquals(BmiCategory.OVERWEIGHT, HealthMetricsCalculator.calculateBmi(25.0, 100.0)?.category)
+        assertEquals(BmiCategory.OBESE_1, HealthMetricsCalculator.calculateBmi(30.0, 100.0)?.category)
+        assertEquals(BmiCategory.OBESE_2, HealthMetricsCalculator.calculateBmi(35.0, 100.0)?.category)
+        assertEquals(BmiCategory.OBESE_3, HealthMetricsCalculator.calculateBmi(40.0, 100.0)?.category)
+
+        // Entradas inválidas, NaN ou infinito nunca travam o aplicativo
         assertNull(HealthMetricsCalculator.calculateBmi(0.0, 175.0))
         assertNull(HealthMetricsCalculator.calculateBmi(70.0, 0.0))
         assertNull(HealthMetricsCalculator.calculateBmi(-10.0, 175.0))
+        assertNull(HealthMetricsCalculator.calculateBmi(Double.NaN, 175.0))
+        assertNull(HealthMetricsCalculator.calculateBmi(70.0, Double.POSITIVE_INFINITY))
     }
 
     @Test
@@ -65,16 +78,26 @@ class HealthMetricsCalculatorTest {
     }
 
     @Test
-    fun calculaProgressoParaGanharPeso() {
-        val progress = HealthMetricsCalculator.calculateGoalProgress(
+    fun calculaProgressoParaGanharPesoEMetaIgualAoInicio() {
+        val gaining = HealthMetricsCalculator.calculateGoalProgress(
             startWeightKg = 60.0,
             currentWeightKg = 67.5,
             targetWeightKg = 70.0
         )
-        assertTrue(abs(progress.progressFraction - 0.75f) < 0.001f)
-        assertTrue(abs(progress.remainingKg - 2.5) < 0.001)
-        assertFalse(progress.isGoalReached)
-        assertFalse(progress.isLosingGoal)
+        assertTrue(abs(gaining.progressFraction - 0.75f) < 0.001f)
+        assertTrue(abs(gaining.remainingKg - 2.5) < 0.001)
+        assertFalse(gaining.isGoalReached)
+        assertFalse(gaining.isLosingGoal)
+
+        // Quando o peso inicial já está na meta
+        val alreadyAtGoal = HealthMetricsCalculator.calculateGoalProgress(
+            startWeightKg = 70.0,
+            currentWeightKg = 70.0,
+            targetWeightKg = 70.0
+        )
+        assertEquals(1f, alreadyAtGoal.progressFraction)
+        assertEquals(0.0, alreadyAtGoal.remainingKg)
+        assertTrue(alreadyAtGoal.isGoalReached)
     }
 
     @Test
