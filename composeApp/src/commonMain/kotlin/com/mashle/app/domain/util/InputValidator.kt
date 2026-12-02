@@ -159,6 +159,30 @@ object InputValidator {
         return ValidationResult.Valid(cm)
     }
 
+    fun validateEmail(raw: String): ValidationResult<String> {
+        val trimmed = raw.trim()
+        val emailRegex = Regex("""^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$""")
+        return when {
+            trimmed.isEmpty() -> ValidationResult.Invalid("Informe seu e-mail.")
+            trimmed.length > 120 -> ValidationResult.Invalid("E-mail muito longo.")
+            !emailRegex.matches(trimmed) -> ValidationResult.Invalid("Digite um e-mail válido (ex.: nome@email.com).")
+            else -> ValidationResult.Valid(trimmed)
+        }
+    }
+
+    fun validatePassword(raw: String): ValidationResult<String> = when {
+        raw.isEmpty() -> ValidationResult.Invalid("Informe sua senha.")
+        raw.length < 6 -> ValidationResult.Invalid("A senha precisa ter pelo menos 6 caracteres.")
+        raw.length > 128 -> ValidationResult.Invalid("Senha muito longa.")
+        else -> ValidationResult.Valid(raw)
+    }
+
+    fun validateConfirmPassword(password: String, confirm: String): ValidationResult<Unit> = when {
+        confirm.isEmpty() -> ValidationResult.Invalid("Confirme sua senha.")
+        confirm != password -> ValidationResult.Invalid("As senhas não conferem.")
+        else -> ValidationResult.Valid(Unit)
+    }
+
     fun formatIsoDateToBr(isoDate: String): String {
         val parts = isoDate.split("-")
         return if (parts.size == 3) "${parts[2]}/${parts[1]}/${parts[0]}" else isoDate

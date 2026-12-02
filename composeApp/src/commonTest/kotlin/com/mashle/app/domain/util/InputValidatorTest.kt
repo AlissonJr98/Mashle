@@ -81,4 +81,22 @@ class InputValidatorTest {
         )
         assertEquals(82.5, valid.value)
     }
+
+    @Test
+    fun validaEmailESenhaParaAutenticacao() {
+        assertIs<ValidationResult.Invalid>(InputValidator.validateEmail(""))
+        assertIs<ValidationResult.Invalid>(InputValidator.validateEmail("invalido"))
+        assertIs<ValidationResult.Invalid>(InputValidator.validateEmail("a@b"))
+        val validEmail = assertIs<ValidationResult.Valid<String>>(
+            InputValidator.validateEmail("  alisson@exemplo.com ")
+        )
+        assertEquals("alisson@exemplo.com", validEmail.value)
+
+        assertIs<ValidationResult.Invalid>(InputValidator.validatePassword(""))
+        assertIs<ValidationResult.Invalid>(InputValidator.validatePassword("12345"))
+        assertIs<ValidationResult.Valid<String>>(InputValidator.validatePassword("123456"))
+
+        assertIs<ValidationResult.Invalid>(InputValidator.validateConfirmPassword("123456", "654321"))
+        assertIs<ValidationResult.Valid<Unit>>(InputValidator.validateConfirmPassword("123456", "123456"))
+    }
 }

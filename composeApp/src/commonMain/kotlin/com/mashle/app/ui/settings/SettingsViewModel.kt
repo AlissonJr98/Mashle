@@ -3,10 +3,12 @@ package com.mashle.app.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mashle.app.domain.model.AppPreferences
+import com.mashle.app.domain.model.AuthUser
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.UserProfile
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.UserProfileRepository
@@ -30,11 +32,14 @@ enum class ResetConfirmationStep {
 
 data class SettingsUiState(
     val preferences: AppPreferences = AppPreferences(),
+    val authUser: AuthUser? = null,
     val userProfile: UserProfile? = null,
     val showEditGoalDialog: Boolean = false,
     val goalInput: String = "",
     val goalError: String? = null,
     val isSavingGoal: Boolean = false,
+    val showSignOutDialog: Boolean = false,
+    val signedOut: Boolean = false,
     val resetStep: ResetConfirmationStep = ResetConfirmationStep.NONE,
     val isResetting: Boolean = false,
     val dataCleared: Boolean = false,
@@ -46,6 +51,8 @@ private data class SettingsDialogState(
     val goalInput: String = "",
     val goalError: String? = null,
     val isSavingGoal: Boolean = false,
+    val showSignOutDialog: Boolean = false,
+    val signedOut: Boolean = false,
     val resetStep: ResetConfirmationStep = ResetConfirmationStep.NONE,
     val isResetting: Boolean = false,
     val dataCleared: Boolean = false,
@@ -54,12 +61,14 @@ private data class SettingsDialogState(
 
 /**
  * ViewModel da tela de Configurações:
+ * - Conta autenticada (E-mail / Google) e encerramento de sessão.
  * - Alteração de unidades (kg/lb e cm/in) com atualização imediata em todo o app.
  * - Alteração de tema (Sistema, Claro e Escuro).
  * - Edição da meta de peso com validação.
  * - Exclusão total dos dados com dupla confirmação.
  */
 class SettingsViewModel(
+    private val authRepository: AuthRepository,
     private val preferencesRepository: PreferencesRepository,
     private val userProfileRepository: UserProfileRepository,
     private val weightRepository: WeightRepository,
@@ -70,16 +79,20 @@ class SettingsViewModel(
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferencesRepository.observePreferences(),
+        authRepository.observeCurrentUser(),
         userProfileRepository.observeProfile(),
         dialogState
-    ) { prefs, profile, dialog ->
+    ) { prefs, authUser, profile, dialog ->
         SettingsUiState(
             preferences = prefs,
+            authUser = authUser,
             userProfile = profile,
             showEditGoalDialog = dialog.showEditGoalDialog,
             goalInput = dialog.goalInput,
             goalError = dialog.goalError,
             isSavingGoal = dialog.isSavingGoal,
+            showSignOutDialog = dialog.showSignOutDialog,
+            signedOut = dialog.signedOut,
             resetStep = dialog.resetStep,
             isResetting = dialog.isResetting,
             dataCleared = dialog.dataCleared,
@@ -88,7 +101,10 @@ class SettingsViewModel(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SettingsUiState(preferences = preferencesRepository.getPreferences())
+        initialValue = SettingsUiState(
+            preferences = preferencesRepository.getPreferences(),
+            authUser = authRepository.getCurrentUser()
+        )
     )
 
     fun onThemeModeChange(mode: ThemeMode) {
@@ -118,6 +134,22 @@ class SettingsViewModel(
 
     fun onBiometricError(message: String) {
         dialogState.update { it.copy(statusMessage = message) }
+    }
+
+    fun onRequestSignOut() {
+        dialogState.update { it.copy(showSignOutDialog = true, statusMessage = null) }
+    }
+
+    fun onCancelSignOut() {
+        dialogState.update { it.copy(showSignOutDialog = false) }
+    }
+
+    fun onConfirmSignOut() {
+        dialogState.update { it.copy(showSignOutDialog = false) }
+        viewModelScope.launch {
+            authRepository.signOut()
+            dialogState.update { it.copy(signedOut = true) }
+        }
     }
 
     fun onOpenEditGoalDialog() {

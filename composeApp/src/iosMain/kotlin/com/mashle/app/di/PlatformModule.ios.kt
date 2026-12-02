@@ -2,6 +2,8 @@ package com.mashle.app.di
 
 import com.mashle.app.data.local.DatabaseDriverFactory
 import com.mashle.app.data.local.IosDatabaseDriverFactory
+import com.mashle.app.data.repository.IosAuthRepository
+import com.mashle.app.domain.repository.AuthRepository
 import com.russhwolf.settings.NSUserDefaultsSettings
 import com.russhwolf.settings.Settings
 import org.koin.core.module.Module
@@ -18,5 +20,9 @@ actual fun platformModule(): Module = module {
 
     single<Settings> {
         NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults)
+    }
+
+    single<AuthRepository> {
+        IosAuthRepository()
     }
 }

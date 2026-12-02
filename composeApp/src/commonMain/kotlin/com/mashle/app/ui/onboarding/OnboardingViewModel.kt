@@ -6,6 +6,7 @@ import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.Sex
 import com.mashle.app.domain.model.UserProfile
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.util.InputValidator
@@ -44,10 +45,15 @@ data class OnboardingUiState(
  */
 class OnboardingViewModel(
     private val userProfileRepository: UserProfileRepository,
-    private val preferencesRepository: PreferencesRepository
+    private val preferencesRepository: PreferencesRepository,
+    authRepository: AuthRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(OnboardingUiState())
+    private val _uiState = MutableStateFlow(
+        OnboardingUiState(
+            name = authRepository.getCurrentUser()?.displayName.orEmpty().take(60)
+        )
+    )
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
     fun onNameChange(value: String) {

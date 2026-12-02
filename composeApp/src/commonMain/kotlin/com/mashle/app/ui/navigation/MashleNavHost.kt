@@ -27,7 +27,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.mashle.app.domain.security.BiometricAuthController
+import com.mashle.app.domain.security.GoogleSignInController
 import com.mashle.app.domain.security.UnavailableBiometricAuthController
+import com.mashle.app.domain.security.UnavailableGoogleSignInController
+import com.mashle.app.ui.auth.AuthScreen
 import com.mashle.app.ui.history.HistoryScreen
 import com.mashle.app.ui.home.HomeScreen
 import com.mashle.app.ui.measurement.MeasurementEntryScreen
@@ -68,8 +71,10 @@ private val bottomNavItems = listOf(
  */
 @Composable
 fun MashleNavHost(
-    startDestination: MashleRoute = MashleRoute.Home,
-    biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController
+    startDestination: MashleRoute = MashleRoute.Auth,
+    onboardingCompleted: Boolean = false,
+    biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController,
+    googleSignInController: GoogleSignInController = UnavailableGoogleSignInController
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -120,6 +125,19 @@ fun MashleNavHost(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            composable<MashleRoute.Auth> {
+                AuthScreen(
+                    googleSignInController = googleSignInController,
+                    onAuthSuccess = {
+                        val next = if (onboardingCompleted) MashleRoute.Home else MashleRoute.Onboarding
+                        navController.navigate(next) {
+                            popUpTo<MashleRoute.Auth> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
             composable<MashleRoute.Onboarding> {
                 OnboardingScreen(
                     onOnboardingCompleted = {
@@ -161,6 +179,12 @@ fun MashleNavHost(
             composable<MashleRoute.Settings> {
                 SettingsScreen(
                     biometricAuthController = biometricAuthController,
+                    onSignedOut = {
+                        navController.navigate(MashleRoute.Auth) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                     onAllDataCleared = {
                         navController.navigate(MashleRoute.Onboarding) {
                             popUpTo(0) { inclusive = true }

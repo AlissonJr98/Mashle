@@ -12,6 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
@@ -55,6 +57,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun SettingsScreen(
     onAllDataCleared: () -> Unit,
+    onSignedOut: () -> Unit = {},
     biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController,
     viewModel: SettingsViewModel = koinViewModel()
 ) {
@@ -63,6 +66,12 @@ fun SettingsScreen(
     LaunchedEffect(state.dataCleared) {
         if (state.dataCleared) {
             onAllDataCleared()
+        }
+    }
+
+    LaunchedEffect(state.signedOut) {
+        if (state.signedOut) {
+            onSignedOut()
         }
     }
 
@@ -92,6 +101,49 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(14.dp)
                 )
+            }
+        }
+
+        // 0. Conta autenticada (Firebase)
+        state.authUser?.let { account ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AccountCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = account.displayName?.takeIf { it.isNotBlank() } ?: "Conta Mashle",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            account.email?.let { email ->
+                                Text(
+                                    text = email,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = viewModel::onRequestSignOut,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(imageVector = Icons.AutoMirrored.Filled.Logout, contentDescription = null)
+                        Spacer(modifier = Modifier.padding(horizontal = 4.dp))
+                        Text("Sair da conta")
+                    }
+                }
             }
         }
 
@@ -314,6 +366,27 @@ fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    // Diálogo de confirmação para sair da conta
+    if (state.showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::onCancelSignOut,
+            title = { Text("Sair da conta?") },
+            text = {
+                Text("Você precisará fazer login novamente com sua conta Google ou e-mail para acessar o Mashle.")
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::onConfirmSignOut) {
+                    Text("Sair")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::onCancelSignOut) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 
     // Diálogo para editar meta de peso

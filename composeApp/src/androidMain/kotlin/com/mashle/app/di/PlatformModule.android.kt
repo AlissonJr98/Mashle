@@ -3,6 +3,8 @@ package com.mashle.app.di
 import android.content.Context
 import com.mashle.app.data.local.AndroidDatabaseDriverFactory
 import com.mashle.app.data.local.DatabaseDriverFactory
+import com.mashle.app.data.repository.FirebaseAuthRepository
+import com.mashle.app.domain.repository.AuthRepository
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import org.koin.core.module.Module
@@ -12,8 +14,9 @@ private const val PREFERENCES_FILE_NAME = "mashle_preferences"
 
 /**
  * Dependências exclusivas do Android:
- * - Driver do SQLDelight usando ApplicationContext.
+ * - Driver do SQLDelight com SQLCipher + Keystore.
  * - SharedPreferences apenas para preferências simples (NÃO sensíveis).
+ * - Firebase Authentication para login com E-mail e Google.
  */
 actual fun platformModule(): Module = module {
     single<DatabaseDriverFactory> {
@@ -27,5 +30,9 @@ actual fun platformModule(): Module = module {
             Context.MODE_PRIVATE
         )
         SharedPreferencesSettings(sharedPreferences)
+    }
+
+    single<AuthRepository> {
+        FirebaseAuthRepository()
     }
 }

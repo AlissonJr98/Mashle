@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Necessária na v2.0 para autenticação Firebase (E-mail/Google) e sincronização segura -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!--
         SEGURANÇA:
-        - Nenhuma permissão de internet é solicitada (app 100% local no aparelho).
         - allowBackup="false" e regras de extração bloqueiam o backup automático
-          do banco de dados na nuvem ou via transferência de aparelho.
+          do banco de dados criptografado na nuvem ou via transferência de aparelho.
     -->
     <application
         android:name=".MashleApplication"

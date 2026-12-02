@@ -11,7 +11,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.mashle.app.App
 import com.mashle.app.android.security.AndroidBiometricAuthController
+import com.mashle.app.android.security.AndroidGoogleSignInController
 import com.mashle.app.android.update.DebugUpdateDialog
+import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -19,16 +21,17 @@ import org.koin.android.ext.android.inject
 /**
  * Tela principal do Android (porta de entrada do aplicativo).
  *
- * Responsabilidades de segurança nesta camada:
- * 1) Bloqueia o app automaticamente ao abrir e ao ir para segundo plano quando o bloqueio
- *    por biometria/PIN está ativo nas configurações.
- * 2) Ativa FLAG_SECURE enquanto o bloqueio está habilitado, impedindo que a tela de apps
- *    recentes exiba seus dados de peso/medidas em miniatura.
+ * Responsabilidades desta camada:
+ * 1) Conectar BiometricPrompt nativo e travamento automático ao ir para segundo plano.
+ * 2) Conectar AndroidX Credential Manager para Login com Google.
+ * 3) Ativar FLAG_SECURE quando o bloqueio biométrico está habilitado.
  */
 class MainActivity : AppCompatActivity() {
 
     private val preferencesRepository: PreferencesRepository by inject()
+    private val authRepository: AuthRepository by inject()
     private lateinit var biometricController: AndroidBiometricAuthController
+    private lateinit var googleSignInController: AndroidGoogleSignInController
 
     private var isAppLocked by mutableStateOf(false)
     private var lockErrorMessage by mutableStateOf<String?>(null)
@@ -40,12 +43,12 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
 
         biometricController = AndroidBiometricAuthController(this)
+        googleSignInController = AndroidGoogleSignInController(this)
         biometricLockEnabled = preferencesRepository.getPreferences().biometricLockEnabled
         applyWindowSecurityFlag(biometricLockEnabled)
 
-        // Se o bloqueio já estiver ativo, começa travado (exceto em rotação de tela já desbloqueada)
         val wasAlreadyUnlocked = savedInstanceState?.getBoolean(KEY_UNLOCKED, false) == true
-        if (biometricLockEnabled && !wasAlreadyUnlocked) {
+        if (biometricLockEnabled && authRepository.getCurrentUser() != null && !wasAlreadyUnlocked) {
             isAppLocked = true
         }
 
@@ -63,6 +66,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             App(
                 biometricAuthController = biometricController,
+                googleSignInController = googleSignInController,
                 isLocked = isAppLocked,
                 lockErrorMessage = lockErrorMessage,
                 onUnlockClick = { triggerBiometricUnlock() },
@@ -73,15 +77,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (isAppLocked && !isPromptInFlight) {
+        if (isAppLocked && authRepository.getCurrentUser() != null && !isPromptInFlight) {
             triggerBiometricUnlock()
         }
     }
 
     override fun onStop() {
         super.onStop()
-        // Trava automaticamente ao enviar o app para segundo plano (sem travar ao girar a tela)
-        if (biometricLockEnabled && !isChangingConfigurations) {
+        if (biometricLockEnabled && authRepository.getCurrentUser() != null && !isChangingConfigurations) {
             isAppLocked = true
             lockErrorMessage = null
             isPromptInFlight = false

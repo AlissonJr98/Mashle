@@ -10,6 +10,10 @@ import kotlinx.serialization.Serializable
  */
 sealed interface MashleRoute {
 
+    /** Tela obrigatória de login / criação de conta (E-mail ou Google). */
+    @Serializable
+    data object Auth : MashleRoute
+
     /** Primeiro acesso (cadastro de perfil e meta). */
     @Serializable
     data object Onboarding : MashleRoute
