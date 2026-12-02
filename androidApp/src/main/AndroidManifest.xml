@@ -8,6 +8,7 @@
           do banco de dados na nuvem ou via transferência de aparelho.
     -->
     <application
+        android:name=".MashleApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"

@@ -1,0 +1,21 @@
+package com.mashle.app.domain.repository
+
+import com.mashle.app.domain.model.AppPreferences
+import com.mashle.app.domain.model.LengthUnit
+import com.mashle.app.domain.model.ThemeMode
+import com.mashle.app.domain.model.WeightUnit
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Contrato para preferências simples e NÃO SENSÍVEIS do app (tema, unidades, flags).
+ */
+interface PreferencesRepository {
+    fun observePreferences(): Flow<AppPreferences>
+    fun getPreferences(): AppPreferences
+    fun setThemeMode(mode: ThemeMode)
+    fun setWeightUnit(unit: WeightUnit)
+    fun setLengthUnit(unit: LengthUnit)
+    fun setOnboardingCompleted(completed: Boolean)
+    fun setBiometricLockEnabled(enabled: Boolean)
+    fun clearAll()
+}

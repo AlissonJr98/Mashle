@@ -1,0 +1,140 @@
+-- Tabela de perfil do usuário (sempre no máximo 1 linha com id = 1).
+-- Altura sempre salva em cm e meta de peso sempre salva em kg.
+CREATE TABLE user_profile (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    name TEXT NOT NULL,
+    birth_date TEXT NOT NULL,
+    sex TEXT NOT NULL,
+    height_cm REAL NOT NULL,
+    target_weight_kg REAL NOT NULL
+);
+
+-- Tabela de registros de peso (peso sempre em kg, data/hora em milissegundos UTC).
+CREATE TABLE weight_entry (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    weight_kg REAL NOT NULL,
+    recorded_at_epoch_millis INTEGER NOT NULL,
+    note TEXT
+);
+
+CREATE INDEX idx_weight_entry_recorded_at ON weight_entry(recorded_at_epoch_millis DESC);
+
+-- Tabela de registros de medidas corporais (todas sempre em cm e opcionais individualmente).
+CREATE TABLE measurement_entry (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    recorded_at_epoch_millis INTEGER NOT NULL,
+    waist_cm REAL,
+    hip_cm REAL,
+    chest_cm REAL,
+    arm_cm REAL,
+    thigh_cm REAL,
+    neck_cm REAL
+);
+
+CREATE INDEX idx_measurement_entry_recorded_at ON measurement_entry(recorded_at_epoch_millis DESC);
+
+-- Consultas do perfil
+selectProfile:
+SELECT * FROM user_profile WHERE id = 1;
+
+upsertProfile:
+INSERT OR REPLACE INTO user_profile (
+    id,
+    name,
+    birth_date,
+    sex,
+    height_cm,
+    target_weight_kg
+) VALUES (
+    1,
+    :name,
+    :birthDate,
+    :sex,
+    :heightCm,
+    :targetWeightKg
+);
+
+deleteProfile:
+DELETE FROM user_profile;
+
+-- Consultas de peso
+selectAllWeights:
+SELECT * FROM weight_entry
+ORDER BY recorded_at_epoch_millis DESC, id DESC;
+
+selectWeightById:
+SELECT * FROM weight_entry
+WHERE id = :id;
+
+insertWeight:
+INSERT INTO weight_entry (
+    weight_kg,
+    recorded_at_epoch_millis,
+    note
+) VALUES (
+    :weightKg,
+    :recordedAtEpochMillis,
+    :note
+);
+
+updateWeight:
+UPDATE weight_entry
+SET
+    weight_kg = :weightKg,
+    recorded_at_epoch_millis = :recordedAtEpochMillis,
+    note = :note
+WHERE id = :id;
+
+deleteWeightById:
+DELETE FROM weight_entry
+WHERE id = :id;
+
+deleteAllWeights:
+DELETE FROM weight_entry;
+
+-- Consultas de medidas corporais
+selectAllMeasurements:
+SELECT * FROM measurement_entry
+ORDER BY recorded_at_epoch_millis DESC, id DESC;
+
+selectMeasurementById:
+SELECT * FROM measurement_entry
+WHERE id = :id;
+
+insertMeasurement:
+INSERT INTO measurement_entry (
+    recorded_at_epoch_millis,
+    waist_cm,
+    hip_cm,
+    chest_cm,
+    arm_cm,
+    thigh_cm,
+    neck_cm
+) VALUES (
+    :recordedAtEpochMillis,
+    :waistCm,
+    :hipCm,
+    :chestCm,
+    :armCm,
+    :thighCm,
+    :neckCm
+);
+
+updateMeasurement:
+UPDATE measurement_entry
+SET
+    recorded_at_epoch_millis = :recordedAtEpochMillis,
+    waist_cm = :waistCm,
+    hip_cm = :hipCm,
+    chest_cm = :chestCm,
+    arm_cm = :armCm,
+    thigh_cm = :thighCm,
+    neck_cm = :neckCm
+WHERE id = :id;
+
+deleteMeasurementById:
+DELETE FROM measurement_entry
+WHERE id = :id;
+
+deleteAllMeasurements:
+DELETE FROM measurement_entry;

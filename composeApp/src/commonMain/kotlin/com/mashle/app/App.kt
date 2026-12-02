@@ -3,34 +3,19 @@ package com.mashle.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mashle.app.di.appModule
 import com.mashle.app.ui.navigation.MashleNavHost
 import com.mashle.app.ui.theme.MashleTheme
 import com.mashle.app.ui.theme.ThemeViewModel
-import org.koin.compose.KoinApplication
 import org.koin.compose.viewmodel.koinViewModel
-import org.koin.dsl.koinConfiguration
 
 /**
  * Ponto de entrada visual compartilhado do aplicativo Mashle.
  *
- * 1) Inicia o Koin (injeção de dependências) com os módulos compartilhados.
- * 2) Observa o tema atual (Claro, Escuro ou Sistema) via ThemeViewModel.
- * 3) Renderiza o MashleTheme (Material 3) envolvendo toda a navegação do app.
+ * O Koin é inicializado uma única vez na classe Application (Android) ou no boot do iOS,
+ * garantindo que girar a tela nunca recrie o banco de dados nem perca dependências.
  */
 @Composable
-fun App() {
-    KoinApplication(
-        configuration = koinConfiguration {
-            modules(appModule)
-        }
-    ) {
-        MashleRoot()
-    }
-}
-
-@Composable
-private fun MashleRoot(
+fun App(
     themeViewModel: ThemeViewModel = koinViewModel()
 ) {
     val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()

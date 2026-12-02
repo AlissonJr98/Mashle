@@ -1,16 +1,50 @@
 package com.mashle.app.di
 
+import com.mashle.app.data.local.DatabaseDriverFactory
+import com.mashle.app.data.local.MashleDatabase
+import com.mashle.app.data.repository.MultiplatformPreferencesRepository
+import com.mashle.app.data.repository.SqlDelightMeasurementRepository
+import com.mashle.app.data.repository.SqlDelightUserProfileRepository
+import com.mashle.app.data.repository.SqlDelightWeightRepository
+import com.mashle.app.domain.repository.MeasurementRepository
+import com.mashle.app.domain.repository.PreferencesRepository
+import com.mashle.app.domain.repository.UserProfileRepository
+import com.mashle.app.domain.repository.WeightRepository
 import com.mashle.app.ui.theme.ThemeViewModel
+import org.koin.core.KoinApplication
+import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
 
 /**
- * Módulo principal do Koin (Injeção de Dependências).
+ * Módulo compartilhado do Koin (Injeção de Dependências).
  *
- * Em vez de cada tela criar manualmente seus ViewModels e Repositórios,
- * declaramos aqui como cada peça é construída e o Koin entrega automaticamente.
- * Nas próximas etapas adicionaremos o banco de dados, repositórios e novos ViewModels aqui.
+ * Liga as interfaces da camada domain às implementações reais da camada data,
+ * e registra os ViewModels da camada ui.
  */
 val appModule = module {
+    // Banco de dados local (instância única compartilhada por todo o app)
+    single<MashleDatabase> {
+        val driverFactory: DatabaseDriverFactory = get()
+        MashleDatabase(driverFactory.createDriver())
+    }
+
+    // Repositórios (sempre expostos pela interface do domain!)
+    single<PreferencesRepository> { MultiplatformPreferencesRepository(settings = get()) }
+    single<UserProfileRepository> { SqlDelightUserProfileRepository(database = get()) }
+    single<WeightRepository> { SqlDelightWeightRepository(database = get()) }
+    single<MeasurementRepository> { SqlDelightMeasurementRepository(database = get()) }
+
+    // ViewModels
     viewModelOf(::ThemeViewModel)
 }
+
+/**
+ * Inicializa o Koin uma única vez na abertura do aplicativo (Android ou iOS).
+ */
+fun initKoin(appDeclaration: KoinAppDeclaration = {}): KoinApplication =
+    startKoin {
+        appDeclaration()
+        modules(platformModule(), appModule)
+    }

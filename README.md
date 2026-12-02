@@ -88,7 +88,7 @@ Ao criar uma tag de versão (ex.: `v0.1.0`), uma **Release** também é publicad
 
 - [x] **Etapa 0:** Preparação do ambiente, projeto base KMP, segurança base, README e CI
 - [x] **Etapa 1:** Tema Material 3 (claro/escuro), Koin inicial e navegação
-- [ ] **Etapa 2:** Banco de dados local (SQLDelight) e preferências
+- [x] **Etapa 2:** Banco de dados local (SQLDelight) e preferências
 - [ ] **Etapa 3:** Onboarding (primeiro acesso)
 - [ ] **Etapa 4:** Registro de peso
 - [ ] **Etapa 5:** Registro de medidas corporais
