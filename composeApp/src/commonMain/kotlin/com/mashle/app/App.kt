@@ -25,11 +25,7 @@ fun App(
     }
 
     MashleTheme(themeMode = preferences.themeMode) {
-        MashleNavHost(
-            preferences = preferences,
-            onThemeModeChange = themeViewModel::setThemeMode,
-            startDestination = initialRoute
-        )
+        MashleNavHost(startDestination = initialRoute)
         overlay()
     }
 }

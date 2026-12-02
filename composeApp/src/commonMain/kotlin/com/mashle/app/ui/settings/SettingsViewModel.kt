@@ -1,0 +1,224 @@
+package com.mashle.app.ui.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.mashle.app.domain.model.AppPreferences
+import com.mashle.app.domain.model.LengthUnit
+import com.mashle.app.domain.model.ThemeMode
+import com.mashle.app.domain.model.UserProfile
+import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.repository.MeasurementRepository
+import com.mashle.app.domain.repository.PreferencesRepository
+import com.mashle.app.domain.repository.UserProfileRepository
+import com.mashle.app.domain.repository.WeightRepository
+import com.mashle.app.domain.util.InputValidator
+import com.mashle.app.domain.util.UnitConverter
+import com.mashle.app.domain.util.ValidationResult
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class ResetConfirmationStep {
+    NONE,
+    FIRST_WARNING,
+    FINAL_CONFIRMATION
+}
+
+data class SettingsUiState(
+    val preferences: AppPreferences = AppPreferences(),
+    val userProfile: UserProfile? = null,
+    val showEditGoalDialog: Boolean = false,
+    val goalInput: String = "",
+    val goalError: String? = null,
+    val isSavingGoal: Boolean = false,
+    val resetStep: ResetConfirmationStep = ResetConfirmationStep.NONE,
+    val isResetting: Boolean = false,
+    val dataCleared: Boolean = false,
+    val statusMessage: String? = null
+)
+
+private data class SettingsDialogState(
+    val showEditGoalDialog: Boolean = false,
+    val goalInput: String = "",
+    val goalError: String? = null,
+    val isSavingGoal: Boolean = false,
+    val resetStep: ResetConfirmationStep = ResetConfirmationStep.NONE,
+    val isResetting: Boolean = false,
+    val dataCleared: Boolean = false,
+    val statusMessage: String? = null
+)
+
+/**
+ * ViewModel da tela de Configurações:
+ * - Alteração de unidades (kg/lb e cm/in) com atualização imediata em todo o app.
+ * - Alteração de tema (Sistema, Claro e Escuro).
+ * - Edição da meta de peso com validação.
+ * - Exclusão total dos dados com dupla confirmação.
+ */
+class SettingsViewModel(
+    private val preferencesRepository: PreferencesRepository,
+    private val userProfileRepository: UserProfileRepository,
+    private val weightRepository: WeightRepository,
+    private val measurementRepository: MeasurementRepository
+) : ViewModel() {
+
+    private val dialogState = MutableStateFlow(SettingsDialogState())
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        preferencesRepository.observePreferences(),
+        userProfileRepository.observeProfile(),
+        dialogState
+    ) { prefs, profile, dialog ->
+        SettingsUiState(
+            preferences = prefs,
+            userProfile = profile,
+            showEditGoalDialog = dialog.showEditGoalDialog,
+            goalInput = dialog.goalInput,
+            goalError = dialog.goalError,
+            isSavingGoal = dialog.isSavingGoal,
+            resetStep = dialog.resetStep,
+            isResetting = dialog.isResetting,
+            dataCleared = dialog.dataCleared,
+            statusMessage = dialog.statusMessage
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SettingsUiState(preferences = preferencesRepository.getPreferences())
+    )
+
+    fun onThemeModeChange(mode: ThemeMode) {
+        preferencesRepository.setThemeMode(mode)
+    }
+
+    fun onWeightUnitChange(unit: WeightUnit) {
+        preferencesRepository.setWeightUnit(unit)
+    }
+
+    fun onLengthUnitChange(unit: LengthUnit) {
+        preferencesRepository.setLengthUnit(unit)
+    }
+
+    fun onOpenEditGoalDialog() {
+        val currentState = uiState.value
+        val profile = currentState.userProfile ?: return
+        val displayGoal = UnitConverter.toDisplayWeight(
+            weightKg = profile.targetWeightKg,
+            unit = currentState.preferences.weightUnit
+        )
+        dialogState.update {
+            it.copy(
+                showEditGoalDialog = true,
+                goalInput = UnitConverter.formatDecimal(displayGoal, 1),
+                goalError = null,
+                statusMessage = null
+            )
+        }
+    }
+
+    fun onGoalInputChange(value: String) {
+        if (value.length <= 10) {
+            dialogState.update { it.copy(goalInput = value, goalError = null) }
+        }
+    }
+
+    fun onDismissEditGoalDialog() {
+        if (!dialogState.value.isSavingGoal) {
+            dialogState.update { it.copy(showEditGoalDialog = false, goalError = null) }
+        }
+    }
+
+    fun onSaveGoal() {
+        val state = uiState.value
+        val currentProfile = state.userProfile ?: return
+        if (state.isSavingGoal) return
+
+        val validation = InputValidator.validateWeight(
+            raw = state.goalInput,
+            unit = state.preferences.weightUnit,
+            fieldLabel = "peso meta"
+        )
+
+        if (validation is ValidationResult.Invalid) {
+            dialogState.update { it.copy(goalError = validation.errorMessage) }
+            return
+        }
+
+        val newGoalKg = (validation as ValidationResult.Valid).value
+        viewModelScope.launch {
+            dialogState.update { it.copy(isSavingGoal = true, goalError = null) }
+            try {
+                userProfileRepository.saveProfile(
+                    currentProfile.copy(targetWeightKg = newGoalKg)
+                )
+                dialogState.update {
+                    it.copy(
+                        isSavingGoal = false,
+                        showEditGoalDialog = false,
+                        statusMessage = "Meta atualizada com sucesso."
+                    )
+                }
+            } catch (_: Exception) {
+                dialogState.update {
+                    it.copy(
+                        isSavingGoal = false,
+                        goalError = "Não foi possível atualizar sua meta agora."
+                    )
+                }
+            }
+        }
+    }
+
+    fun onStartResetAllData() {
+        dialogState.update {
+            it.copy(
+                resetStep = ResetConfirmationStep.FIRST_WARNING,
+                statusMessage = null
+            )
+        }
+    }
+
+    fun onAdvanceResetConfirmation() {
+        dialogState.update {
+            it.copy(resetStep = ResetConfirmationStep.FINAL_CONFIRMATION)
+        }
+    }
+
+    fun onCancelReset() {
+        if (!dialogState.value.isResetting) {
+            dialogState.update { it.copy(resetStep = ResetConfirmationStep.NONE) }
+        }
+    }
+
+    fun onConfirmResetAllData() {
+        if (dialogState.value.isResetting) return
+        viewModelScope.launch {
+            dialogState.update { it.copy(isResetting = true) }
+            try {
+                weightRepository.deleteAll()
+                measurementRepository.deleteAll()
+                userProfileRepository.deleteProfile()
+                preferencesRepository.clearAll()
+                dialogState.update {
+                    it.copy(
+                        isResetting = false,
+                        resetStep = ResetConfirmationStep.NONE,
+                        dataCleared = true
+                    )
+                }
+            } catch (_: Exception) {
+                dialogState.update {
+                    it.copy(
+                        isResetting = false,
+                        resetStep = ResetConfirmationStep.NONE,
+                        statusMessage = "Não foi possível apagar os dados agora. Tente novamente."
+                    )
+                }
+            }
+        }
+    }
+}

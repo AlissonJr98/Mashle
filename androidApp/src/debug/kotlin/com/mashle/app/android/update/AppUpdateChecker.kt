@@ -79,20 +79,13 @@ fun DebugUpdateDialog() {
                 availableUpdate = null
             }
         },
-        title = { Text(text = "Atualização disponível!") },
+        title = { Text(text = "Atualização disponível") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Nova versão ${update.tagName} disponível (sua versão atual: v$currentVersionName).",
+                    text = "Versão v${update.versionName} disponível (instalada: v$currentVersionName).",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                if (update.notes.isNotBlank()) {
-                    Text(
-                        text = update.notes.take(260),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 if (isDownloading) {
                     LinearProgressIndicator(
                         progress = { downloadProgress.coerceIn(0f, 1f) },

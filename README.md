@@ -94,7 +94,7 @@ Ao criar uma tag de versão (ex.: `v0.1.0`), uma **Release** também é publicad
 - [x] **Etapa 5:** Registro de medidas corporais (cintura, quadril, peito, braço, coxa e pescoço)
 - [x] **Etapa 6:** Tela inicial com IMC, progresso até a meta e gráfico em Canvas (7d, 30d, 3m, tudo)
 - [x] **Etapa 7:** Histórico de registros com filtros, edição e exclusão com confirmação
-- [ ] **Etapa 8:** Configurações e apagar todos os dados
+- [x] **Etapa 8:** Configurações (unidades, tema, editar meta e apagar todos os dados)
 - [ ] **Etapa 9:** Criptografia do banco com SQLCipher + Android Keystore
 - [ ] **Etapa 10:** Bloqueio nativo por biometria/PIN
 - [ ] **Etapa 11:** Testes unitários completos e revisão final de segurança

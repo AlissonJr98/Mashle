@@ -26,13 +26,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.mashle.app.domain.model.AppPreferences
-import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.ui.history.HistoryScreen
 import com.mashle.app.ui.home.HomeScreen
 import com.mashle.app.ui.measurement.MeasurementEntryScreen
 import com.mashle.app.ui.onboarding.OnboardingScreen
-import com.mashle.app.ui.screens.SettingsPlaceholderScreen
+import com.mashle.app.ui.settings.SettingsScreen
 import com.mashle.app.ui.weight.WeightEntryScreen
 
 private data class BottomNavItem(
@@ -68,8 +66,6 @@ private val bottomNavItems = listOf(
  */
 @Composable
 fun MashleNavHost(
-    preferences: AppPreferences,
-    onThemeModeChange: (ThemeMode) -> Unit,
     startDestination: MashleRoute = MashleRoute.Home
 ) {
     val navController = rememberNavController()
@@ -160,9 +156,13 @@ fun MashleNavHost(
             }
 
             composable<MashleRoute.Settings> {
-                SettingsPlaceholderScreen(
-                    themeMode = preferences.themeMode,
-                    onThemeModeChange = onThemeModeChange
+                SettingsScreen(
+                    onAllDataCleared = {
+                        navController.navigate(MashleRoute.Onboarding) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
 
