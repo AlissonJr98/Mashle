@@ -28,10 +28,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.mashle.app.domain.model.AppPreferences
 import com.mashle.app.domain.model.ThemeMode
+import com.mashle.app.ui.history.HistoryScreen
 import com.mashle.app.ui.home.HomeScreen
 import com.mashle.app.ui.measurement.MeasurementEntryScreen
 import com.mashle.app.ui.onboarding.OnboardingScreen
-import com.mashle.app.ui.screens.HistoryPlaceholderScreen
 import com.mashle.app.ui.screens.SettingsPlaceholderScreen
 import com.mashle.app.ui.weight.WeightEntryScreen
 
@@ -143,7 +143,20 @@ fun MashleNavHost(
             }
 
             composable<MashleRoute.History> {
-                HistoryPlaceholderScreen()
+                HistoryScreen(
+                    onEditWeight = { entryId ->
+                        navController.navigate(MashleRoute.AddWeight(entryId = entryId))
+                    },
+                    onEditMeasurement = { entryId ->
+                        navController.navigate(MashleRoute.AddMeasurement(entryId = entryId))
+                    },
+                    onAddWeight = {
+                        navController.navigate(MashleRoute.AddWeight())
+                    },
+                    onAddMeasurement = {
+                        navController.navigate(MashleRoute.AddMeasurement())
+                    }
+                )
             }
 
             composable<MashleRoute.Settings> {

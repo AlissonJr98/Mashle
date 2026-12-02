@@ -16,30 +16,8 @@ import androidx.compose.ui.unit.dp
 import com.mashle.app.domain.model.ThemeMode
 
 /**
- * Telas provisórias apenas das Etapas 7 (Histórico) e 8 (Configurações completas).
+ * Tela provisória apenas da Etapa 8 (Configurações completas).
  */
-
-@Composable
-fun HistoryPlaceholderScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            text = "Histórico",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = "Na Etapa 7, esta tela listará todos os seus registros de peso e medidas com opção de editar e excluir.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
 @Composable
 fun SettingsPlaceholderScreen(
     themeMode: ThemeMode,
