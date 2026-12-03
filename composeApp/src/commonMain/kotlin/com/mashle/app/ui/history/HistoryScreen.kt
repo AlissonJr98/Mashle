@@ -1,5 +1,6 @@
 package com.mashle.app.ui.history
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,26 +14,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.LengthUnit
@@ -41,11 +45,16 @@ import com.mashle.app.domain.model.WeightEntry
 import com.mashle.app.domain.model.WeightUnit
 import com.mashle.app.domain.util.DateTimeUtils
 import com.mashle.app.domain.util.UnitConverter
+import com.mashle.app.ui.components.MashleCard
+import com.mashle.app.ui.components.MashleFeedbackBanner
+import com.mashle.app.ui.components.MashleIconBadge
+import com.mashle.app.ui.components.MashlePrimaryButton
+import com.mashle.app.ui.components.MashleSecondaryButton
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Tela de Histórico de registros de peso e medidas corporais,
- * com filtro por tipo, edição e exclusão com confirmação.
+ * Tela de Histórico de registros de peso e medidas corporais com filtros,
+ * animações de lista e ações rápidas de edição e exclusão.
  */
 @Composable
 fun HistoryScreen(
@@ -62,35 +71,56 @@ fun HistoryScreen(
             .fillMaxSize()
             .padding(horizontal = 20.dp)
     ) {
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
-        Text(
-            text = "Histórico",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Filtros: Todos / Peso / Medidas
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HistoryFilter.entries.forEach { filter ->
-                FilterChip(
-                    selected = state.selectedFilter == filter,
-                    onClick = { viewModel.onFilterSelected(filter) },
-                    label = { Text(filter.labelPtBr) }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MashleIconBadge(icon = Icons.Filled.History, size = 44.dp)
+            Column {
+                Text(
+                    text = "Histórico",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "${state.items.size} registro(s) nesta visão",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        state.errorMessage?.let { error ->
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = error,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error
-            )
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Filtros: Todos / Peso / Medidas
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HistoryFilter.entries.forEach { filter ->
+                val selected = state.selectedFilter == filter
+                FilterChip(
+                    selected = selected,
+                    onClick = { viewModel.onFilterSelected(filter) },
+                    label = {
+                        Text(
+                            text = filter.labelPtBr,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+            }
         }
+
+        MashleFeedbackBanner(
+            message = state.errorMessage,
+            isError = true,
+            modifier = Modifier.padding(top = 8.dp)
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -115,14 +145,16 @@ fun HistoryScreen(
                             entry = item.entry,
                             weightUnit = state.weightUnit,
                             onEditClick = { onEditWeight(item.entry.id) },
-                            onDeleteClick = { viewModel.onRequestDelete(item) }
+                            onDeleteClick = { viewModel.onRequestDelete(item) },
+                            modifier = Modifier.animateItem()
                         )
 
                         is HistoryItem.Measurement -> MeasurementHistoryCard(
                             entry = item.entry,
                             lengthUnit = state.lengthUnit,
                             onEditClick = { onEditMeasurement(item.entry.id) },
-                            onDeleteClick = { viewModel.onRequestDelete(item) }
+                            onDeleteClick = { viewModel.onRequestDelete(item) },
+                            modifier = Modifier.animateItem()
                         )
                     }
                 }
@@ -153,7 +185,8 @@ fun HistoryScreen(
                 TextButton(onClick = viewModel::onConfirmDelete) {
                     Text(
                         text = "Excluir",
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             },
@@ -171,62 +204,67 @@ private fun WeightHistoryCard(
     entry: WeightEntry,
     weightUnit: WeightUnit,
     onEditClick: () -> Unit,
-    onDeleteClick: () -> Unit
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+    MashleCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.MonitorWeight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                MashleIconBadge(icon = Icons.Filled.MonitorWeight)
+                Column {
+                    Text(
+                        text = UnitConverter.formatWeight(entry.weightKg, weightUnit),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
                     )
-                    Column {
-                        Text(
-                            text = UnitConverter.formatWeight(entry.weightKg, weightUnit),
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            text = DateTimeUtils.formatDateTimeBr(entry.recordedAtEpochMillis),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Row {
-                    IconButton(onClick = onEditClick) {
-                        Icon(
-                            imageVector = Icons.Filled.Edit,
-                            contentDescription = "Editar peso"
-                        )
-                    }
-                    IconButton(onClick = onDeleteClick) {
-                        Icon(
-                            imageVector = Icons.Filled.Delete,
-                            contentDescription = "Excluir peso",
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
+                    Text(
+                        text = DateTimeUtils.formatDateTimeBr(entry.recordedAtEpochMillis),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
-            entry.note?.let { note ->
+            Row {
+                IconButton(onClick = onEditClick) {
+                    Icon(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = "Editar peso",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onDeleteClick) {
+                    Icon(
+                        imageVector = Icons.Filled.Delete,
+                        contentDescription = "Excluir peso",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+
+        entry.note?.let { note ->
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
                 Text(
                     text = note,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 )
             }
         }
@@ -239,75 +277,93 @@ private fun MeasurementHistoryCard(
     entry: MeasurementEntry,
     lengthUnit: LengthUnit,
     onEditClick: () -> Unit,
-    onDeleteClick: () -> Unit
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+    MashleCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Straighten,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary
+                MashleIconBadge(
+                    icon = Icons.Filled.Straighten,
+                    tint = MaterialTheme.colorScheme.tertiary
+                )
+                Column {
+                    Text(
+                        text = "Medidas corporais",
+                        style = MaterialTheme.typography.titleMedium
                     )
-                    Column {
+                    Text(
+                        text = DateTimeUtils.formatDateTimeBr(entry.recordedAtEpochMillis),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Row {
+                IconButton(onClick = onEditClick) {
+                    Icon(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = "Editar medidas",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onDeleteClick) {
+                    Icon(
+                        imageVector = Icons.Filled.Delete,
+                        contentDescription = "Excluir medidas",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+
+        val items = buildList {
+            entry.waistCm?.let { add("Cintura" to UnitConverter.formatLength(it, lengthUnit)) }
+            entry.hipCm?.let { add("Quadril" to UnitConverter.formatLength(it, lengthUnit)) }
+            entry.chestCm?.let { add("Peito" to UnitConverter.formatLength(it, lengthUnit)) }
+            entry.armCm?.let { add("Braço" to UnitConverter.formatLength(it, lengthUnit)) }
+            entry.thighCm?.let { add("Coxa" to UnitConverter.formatLength(it, lengthUnit)) }
+            entry.neckCm?.let { add("Pescoço" to UnitConverter.formatLength(it, lengthUnit)) }
+        }
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items.forEach { (label, value) ->
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                    onClick = onEditClick
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = "Medidas corporais",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = DateTimeUtils.formatDateTimeBr(entry.recordedAtEpochMillis),
-                            style = MaterialTheme.typography.bodySmall,
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-                }
-
-                Row {
-                    IconButton(onClick = onEditClick) {
-                        Icon(
-                            imageVector = Icons.Filled.Edit,
-                            contentDescription = "Editar medidas"
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                    IconButton(onClick = onDeleteClick) {
-                        Icon(
-                            imageVector = Icons.Filled.Delete,
-                            contentDescription = "Excluir medidas",
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
-
-            val chips = buildList {
-                entry.waistCm?.let { add("Cintura: ${UnitConverter.formatLength(it, lengthUnit)}") }
-                entry.hipCm?.let { add("Quadril: ${UnitConverter.formatLength(it, lengthUnit)}") }
-                entry.chestCm?.let { add("Peito: ${UnitConverter.formatLength(it, lengthUnit)}") }
-                entry.armCm?.let { add("Braço: ${UnitConverter.formatLength(it, lengthUnit)}") }
-                entry.thighCm?.let { add("Coxa: ${UnitConverter.formatLength(it, lengthUnit)}") }
-                entry.neckCm?.let { add("Pescoço: ${UnitConverter.formatLength(it, lengthUnit)}") }
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                chips.forEach { label ->
-                    AssistChip(
-                        onClick = onEditClick,
-                        label = { Text(label) }
-                    )
                 }
             }
         }
@@ -326,24 +382,39 @@ private fun EmptyHistoryState(
         HistoryFilter.MEASUREMENTS -> "Nenhum registro de medidas corporais encontrado ainda."
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    MashleCard(
+        contentPadding = PaddingValues(24.dp)
     ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onAddWeight) {
-                Text("Registrar peso")
-            }
-            OutlinedButton(onClick = onAddMeasurement) {
-                Text("Registrar medidas")
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            MashleIconBadge(icon = Icons.Filled.History, size = 56.dp)
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MashlePrimaryButton(
+                    text = "Peso",
+                    icon = Icons.Filled.Add,
+                    onClick = onAddWeight,
+                    height = 46.dp,
+                    modifier = Modifier.weight(1f)
+                )
+                MashleSecondaryButton(
+                    text = "Medidas",
+                    icon = Icons.Filled.Straighten,
+                    onClick = onAddMeasurement,
+                    height = 46.dp,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }

@@ -5,6 +5,7 @@ import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
@@ -86,6 +87,25 @@ class FirebaseAuthRepository : AuthRepository {
         auth.signOut()
     }
 
+    override suspend fun deleteAccount(beforeAuthDelete: suspend () -> Unit): AuthResult =
+        runAuthSafely {
+            val firebaseUser = auth.currentUser
+                ?: return@runAuthSafely AuthResult.Error("Nenhuma conta ativa encontrada.")
+
+            // Verifica se o último login foi recente (< 4 min) antes de apagar dados na nuvem,
+            // evitando remover dados caso o Firebase exija reautenticação para excluir a conta.
+            val lastSignIn = firebaseUser.metadata?.lastSignInTimestamp ?: 0L
+            val elapsedMs = System.currentTimeMillis() - lastSignIn
+            if (lastSignIn <= 0L || elapsedMs > RECENT_LOGIN_WINDOW_MS) {
+                return@runAuthSafely AuthResult.Error(RECENT_LOGIN_REQUIRED_MESSAGE)
+            }
+
+            beforeAuthDelete()
+            firebaseUser.delete().await()
+            auth.signOut()
+            AuthResult.AccountDeleted
+        }
+
     private suspend fun runAuthSafely(block: suspend () -> AuthResult): AuthResult =
         try {
             block()
@@ -96,6 +116,8 @@ class FirebaseAuthRepository : AuthRepository {
     private fun mapFirebaseAuthError(e: Exception): String = when (e) {
         is FirebaseNetworkException ->
             "Sem conexão com a internet. Verifique sua rede e tente novamente."
+        is FirebaseAuthRecentLoginRequiredException ->
+            RECENT_LOGIN_REQUIRED_MESSAGE
         is FirebaseAuthWeakPasswordException ->
             "Senha muito fraca. Use pelo menos 6 caracteres."
         is FirebaseAuthUserCollisionException ->
@@ -115,4 +137,10 @@ class FirebaseAuthRepository : AuthRepository {
         photoUrl = photoUrl?.toString(),
         isEmailVerified = isEmailVerified
     )
+
+    private companion object {
+        const val RECENT_LOGIN_WINDOW_MS = 4 * 60 * 1000L
+        const val RECENT_LOGIN_REQUIRED_MESSAGE =
+            "Por segurança, saia da conta e entre novamente antes de excluir sua conta permanentemente."
+    }
 }

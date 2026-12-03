@@ -1,22 +1,22 @@
 # Mashle
 
-Aplicativo **local-first** (100% offline, simples, bonito e seguro) para controle de **peso e medidas corporais**, desenvolvido do zero em **Kotlin Multiplatform (KMP) + Compose Multiplatform**.
+Aplicativo moderno, **offline-first** e privado para acompanhamento de **peso, medidas corporais, conquistas e amigos**, desenvolvido do zero em **Kotlin Multiplatform (KMP) + Compose Multiplatform**.
 
-> **Privacidade em primeiro lugar:** todos os seus dados ficam apenas no seu aparelho. O aplicativo não usa internet, não exige login, não possui anúncios nem rastreamento (analytics).
+> **Privacidade por padrão:** seus registros de saúde ficam criptografados localmente (**SQLCipher + Android Keystore**) e sincronizados de forma privada na sua conta **Firebase**. No perfil social, você escolhe exatamente o que mostrar aos amigos (peso exato e variação vêm desligados por padrão e nem são enviados ao perfil público quando desativados).
 
 ---
 
-## Funcionalidades do MVP
+## Funcionalidades (v2.0)
 
-- **Onboarding:** cadastro inicial de nome, data de nascimento, sexo, altura, meta de peso e unidades (`kg/lb`, `cm/in`).
-- **Registro de peso:** lançamento rápido com data/hora e nota opcional.
-- **Registro de medidas corporais:** cintura, quadril, peito, braço, coxa e pescoço.
-- **Tela inicial (Dashboard):** peso atual, cálculo e faixa de IMC, progresso até a meta e gráfico de evolução desenhado com **Canvas do Compose** (filtros: `7 dias`, `30 dias`, `3 meses` e `tudo`).
-- **Histórico:** visualização cronológica de registros com opção de editar e excluir.
-- **Configurações:** troca de unidades, tema claro/escuro, edição de meta e opção para apagar todos os dados.
-- **Bloqueio de segurança:** proteção por biometria/PIN nativo do Android (`BiometricPrompt`) ao retornar para o app.
-
-*Fora do escopo do MVP:* fotos, nuvem/login, exportação, lembretes, widgets e integração com apps de saúde.
+- **Identidade visual moderna:** tema Claro e Escuro alinhados à logo oficial (`#293237` + `#7CE7AA`), cartões hero com gradiente, botões animados com spring, transições suaves e gráfico Bézier animado.
+- **Conta segura (Firebase Auth):** login obrigatório com **E-mail/Senha** ou **Google** (via AndroidX Credential Manager), recuperação de senha e exclusão completa da conta (Firebase Auth + Nuvem + Local).
+- **Sincronização automática (Cloud Firestore):** backup privado offline-first em tempo real ao salvar/editar/excluir registros e ao retornar ao app.
+- **Onboarding e Dashboard:** IMC com classificação, barra animada de progresso até a meta e gráfico Bézier em **Canvas** (`7 dias`, `30 dias`, `3 meses` e `tudo`).
+- **Peso e Medidas Corporais:** registro rápido com data/hora e nota opcional, além de cintura, quadril, peito, braço, coxa e pescoço.
+- **Histórico:** filtros por tipo, edição e exclusão com confirmação.
+- **Perfil Social e Conquistas:** `@usuario` único, bio, cor de avatar, 12 medalhas automáticas, contador de sequência (streak) e 5 controles granulares de privacidade.
+- **Amigos e Feed:** busca por `@usuario`, convites (enviar, aceitar, recusar, cancelar, remover) e reações animadas (`👏`, `🔥`, `💪`) nas conquistas dos amigos.
+- **Segurança nativa:** bloqueio por biometria/PIN (`BiometricPrompt`) + proteção da tela de recentes (`FLAG_SECURE`).
 
 ---
 
@@ -30,38 +30,20 @@ Toda a interface e a lógica principal vivem no módulo compartilhado (`composeA
 | **Arquitetura** | MVVM com camadas separadas (`ui`, `domain`, `data`) e repositórios por interface |
 | **Navegação** | Navigation Compose Multiplatform `2.10.0` |
 | **Injeção de dependências** | Koin `4.2.2` |
-| **Banco de dados local** | SQLDelight `2.4.1` |
-| **Criptografia (Android)** | SQLCipher for Android `4.21.0` + Android Keystore |
-| **Datas e preferências** | `kotlinx-datetime` `0.8.0` + `multiplatform-settings` `1.3.0` *(apenas dados não sensíveis)* |
-| **Gráfico de evolução** | Canvas nativo do Compose *(zero dependência externa pesada)* |
+| **Banco local criptografado** | SQLDelight `2.4.1` + SQLCipher for Android `4.21.0` + Android Keystore |
+| **Autenticação & Nuvem** | Firebase BoM `35.2.0` (Auth + Cloud Firestore Spark) + AndroidX Credential Manager `1.6.0` |
+| **Datas e preferências** | `kotlinx-datetime` `0.8.0` + `multiplatform-settings` `1.3.0` |
+| **Gráfico de evolução** | Canvas nativo do Compose com curva Bézier animada *(zero dependência externa)* |
 
 ---
 
 ## Segurança
 
-- **Sem internet:** nenhuma permissão de rede no `AndroidManifest.xml`.
-- **Sem backup automático:** `android:allowBackup="false"` + regras explícitas para Android 11 e Android 12+.
-- **Banco criptografado:** SQLCipher com chave gerada e guardada no **Android Keystore** (nenhuma chave no código).
-- **Bloqueio nativo:** `BiometricPrompt` usando a biometria/PIN do próprio aparelho.
+- **Banco local criptografado:** SQLCipher com chave gerada e guardada no **Android Keystore** (`android:allowBackup="false"`).
+- **Regras rigorosas no Firestore (`firestore.rules`):** dados privados estritamente *owner-only*, perfis públicos com validação de privacidade no servidor, amizades restritas aos participantes e negação padrão (*default deny*).
+- **Bloqueio nativo:** `BiometricPrompt` usando biometria/PIN do aparelho + `FLAG_SECURE`.
+- **Exclusão completa (LGPD / Google Play):** opção dedicada para apagar todos os dados ou excluir permanentemente a conta (Auth + Firestore + banco local).
 - **Release protegido:** ofuscação e redução de código com **R8** habilitados nos builds de `release`.
-- **Validação rigorosa:** proteção contra campos vazios, valores absurdos e diferença entre vírgula e ponto, sem expor dados pessoais em logs.
-
----
-
-## Estrutura de Pastas
-
-```text
-Mashle/
-├── androidApp/                 # Módulo Android (porta de entrada, Manifest, R8 e geração do APK)
-├── composeApp/                 # Módulo compartilhado Kotlin Multiplatform
-│   └── src/
-│       ├── commonMain/         # UI em Compose, ViewModels (ui), regras (domain) e dados (data)
-│       ├── androidMain/        # Implementações específicas do Android (actual)
-│       ├── iosMain/            # Estrutura preparada para o iOS futuro (actual)
-│       └── commonTest/         # Testes unitários compartilhados
-├── gradle/libs.versions.toml   # Catálogo central de versões das bibliotecas
-└── .github/workflows/          # Automação gratuita (testes + geração de APK no GitHub Actions)
-```
 
 ---
 
@@ -75,33 +57,19 @@ Mashle/
 ### 2. Pelo Terminal (Windows PowerShell)
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-.\gradlew.bat :androidApp:assembleDebug :composeApp:testAndroidHostTest
+.\gradlew.bat :composeApp:testAndroidHostTest :androidApp:assembleDebug :androidApp:assembleRelease
 ```
-
-### 3. Atualizações pelo GitHub (APK para testar no celular)
-A cada atualização enviada para a branch `main`, o **GitHub Actions** executa os testes unitários e gera o arquivo **`Mashle-debug.apk`** automaticamente na aba **Actions** do repositório.
-Ao criar uma tag de versão (ex.: `v0.1.0`), uma **Release** também é publicada automaticamente com o APK pronto para download.
 
 ---
 
-## Progresso do MVP
+## Progresso do Projeto
 
-- [x] **Etapa 0:** Preparação do ambiente, projeto base KMP, segurança base, README e CI
-- [x] **Etapa 1:** Tema Material 3 (claro/escuro), Koin inicial e navegação
-- [x] **Etapa 2:** Banco de dados local (SQLDelight) e preferências
-- [x] **Etapa 3:** Onboarding (primeiro acesso) + pop-up de atualização em builds de teste
-- [x] **Etapa 4:** Registro de peso com data/hora e nota opcional
-- [x] **Etapa 5:** Registro de medidas corporais (cintura, quadril, peito, braço, coxa e pescoço)
-- [x] **Etapa 6:** Tela inicial com IMC, progresso até a meta e gráfico em Canvas (7d, 30d, 3m, tudo)
-- [x] **Etapa 7:** Histórico de registros com filtros, edição e exclusão com confirmação
-- [x] **Etapa 8:** Configurações (unidades, tema, editar meta e apagar todos os dados)
-- [x] **Etapa 9:** Criptografia do banco com SQLCipher + Android Keystore (com migração segura)
-- [x] **Etapa 10:** Bloqueio nativo por biometria/PIN (`BiometricPrompt`) ao ir para segundo plano
-- [x] **Etapa 11:** Testes unitários completos, verificação de build release com R8 e revisão final de segurança
+### MVP v1.0
+- [x] **Etapas 0–11:** Projeto KMP, Material 3, SQLDelight, Onboarding, Peso, Medidas, Dashboard/IMC/Gráfico, Histórico, Configurações, SQLCipher + Keystore, Biometria + `FLAG_SECURE`, testes e R8.
 
-### Evolução v2.0 — Conta Firebase, Perfil Social, Amigos e Conquistas
+### Evolução v2.0 — Conta Firebase, Perfil Social, Amigos, Conquistas e Identidade Visual
 - [x] **Etapa 12:** Firebase Auth (E-mail/Senha e Google via Credential Manager) com login obrigatório
 - [x] **Etapa 13:** Sincronização segura na nuvem (Firestore privado + offline-first + `firestore.rules`)
 - [x] **Etapa 14:** Logo oficial nos ícones + tela de login estilizada + sincronização automática + Perfil social (`@usuario`), privacidade configurável e Conquistas
 - [x] **Etapa 15:** Amigos (busca por `@usuario`, convites, aceitar/recusar, remover) e Feed de Conquistas com reações (`👏` `🔥` `💪`)
-- [ ] **Etapa 16:** Regras de segurança (`firestore.rules`), exclusão completa de conta e testes finais
+- [x] **Etapa 16:** Auditoria final de `firestore.rules`, exclusão completa da conta (Auth + Nuvem + Local), renovação visual completa com botões modernos e animações, testes finais e build Release R8

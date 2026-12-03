@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,11 +40,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mashle.app.ui.components.MashleCard
+import com.mashle.app.ui.components.MashleFeedbackBanner
+import com.mashle.app.ui.components.MashleIconBadge
+import com.mashle.app.ui.components.MashlePrimaryButton
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * Tela de registro (ou edição) de medidas corporais:
+ * Tela moderna de registro (ou edição) de medidas corporais:
  * cintura, quadril, peito, braço, coxa e pescoço.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,8 +70,12 @@ fun MeasurementEntryScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = {
                     Text(text = if (state.isEditing) "Editar medidas" else "Registrar medidas")
                 },
@@ -99,17 +110,10 @@ fun MeasurementEntryScreen(
                 .padding(innerPadding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "Preencha apenas as medidas que você anotou hoje (em $unitSymbol). Aceita vírgula ou ponto.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            // Data e hora
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MashleCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -141,6 +145,7 @@ fun MeasurementEntryScreen(
                         placeholder = { Text("DD/MM/AAAA") },
                         isError = state.dateTimeError != null,
                         singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
                             imeAction = ImeAction.Next
@@ -155,6 +160,7 @@ fun MeasurementEntryScreen(
                         placeholder = { Text("HH:MM") },
                         isError = state.dateTimeError != null,
                         singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
                             imeAction = ImeAction.Next
@@ -172,108 +178,116 @@ fun MeasurementEntryScreen(
                 }
             }
 
-            // Linha 1: Cintura e Quadril
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                MeasurementField(
-                    label = "Cintura",
-                    value = state.waistInput,
-                    unitSymbol = unitSymbol,
-                    error = state.waistError,
-                    onValueChange = viewModel::onWaistChange,
-                    imeAction = ImeAction.Next,
-                    modifier = Modifier.weight(1f)
-                )
-                MeasurementField(
-                    label = "Quadril",
-                    value = state.hipInput,
-                    unitSymbol = unitSymbol,
-                    error = state.hipError,
-                    onValueChange = viewModel::onHipChange,
-                    imeAction = ImeAction.Next,
-                    modifier = Modifier.weight(1f)
-                )
+            MashleCard {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MashleIconBadge(
+                        icon = Icons.Filled.Straighten,
+                        tint = MaterialTheme.colorScheme.tertiary
+                    )
+                    Column {
+                        Text(
+                            text = "Medidas corporais ($unitSymbol)",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "Preencha apenas o que anotou hoje.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                // Linha 1: Cintura e Quadril
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    MeasurementField(
+                        label = "Cintura",
+                        value = state.waistInput,
+                        unitSymbol = unitSymbol,
+                        error = state.waistError,
+                        onValueChange = viewModel::onWaistChange,
+                        imeAction = ImeAction.Next,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MeasurementField(
+                        label = "Quadril",
+                        value = state.hipInput,
+                        unitSymbol = unitSymbol,
+                        error = state.hipError,
+                        onValueChange = viewModel::onHipChange,
+                        imeAction = ImeAction.Next,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Linha 2: Peito e Braço
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    MeasurementField(
+                        label = "Peito",
+                        value = state.chestInput,
+                        unitSymbol = unitSymbol,
+                        error = state.chestError,
+                        onValueChange = viewModel::onChestChange,
+                        imeAction = ImeAction.Next,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MeasurementField(
+                        label = "Braço",
+                        value = state.armInput,
+                        unitSymbol = unitSymbol,
+                        error = state.armError,
+                        onValueChange = viewModel::onArmChange,
+                        imeAction = ImeAction.Next,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Linha 3: Coxa e Pescoço
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    MeasurementField(
+                        label = "Coxa",
+                        value = state.thighInput,
+                        unitSymbol = unitSymbol,
+                        error = state.thighError,
+                        onValueChange = viewModel::onThighChange,
+                        imeAction = ImeAction.Next,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MeasurementField(
+                        label = "Pescoço",
+                        value = state.neckInput,
+                        unitSymbol = unitSymbol,
+                        error = state.neckError,
+                        onValueChange = viewModel::onNeckChange,
+                        imeAction = ImeAction.Done,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
-            // Linha 2: Peito e Braço
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                MeasurementField(
-                    label = "Peito",
-                    value = state.chestInput,
-                    unitSymbol = unitSymbol,
-                    error = state.chestError,
-                    onValueChange = viewModel::onChestChange,
-                    imeAction = ImeAction.Next,
-                    modifier = Modifier.weight(1f)
-                )
-                MeasurementField(
-                    label = "Braço",
-                    value = state.armInput,
-                    unitSymbol = unitSymbol,
-                    error = state.armError,
-                    onValueChange = viewModel::onArmChange,
-                    imeAction = ImeAction.Next,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Linha 3: Coxa e Pescoço
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                MeasurementField(
-                    label = "Coxa",
-                    value = state.thighInput,
-                    unitSymbol = unitSymbol,
-                    error = state.thighError,
-                    onValueChange = viewModel::onThighChange,
-                    imeAction = ImeAction.Next,
-                    modifier = Modifier.weight(1f)
-                )
-                MeasurementField(
-                    label = "Pescoço",
-                    value = state.neckInput,
-                    unitSymbol = unitSymbol,
-                    error = state.neckError,
-                    onValueChange = viewModel::onNeckChange,
-                    imeAction = ImeAction.Done,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            state.generalError?.let { errorMsg ->
-                Text(
-                    text = errorMsg,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
+            MashleFeedbackBanner(message = state.generalError, isError = true)
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            Button(
+            MashlePrimaryButton(
+                text = if (state.isEditing) "Salvar alterações" else "Salvar medidas",
+                icon = Icons.Filled.Check,
+                isLoading = state.isSaving,
                 onClick = viewModel::save,
-                enabled = !state.isSaving,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                if (state.isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text(text = if (state.isEditing) "Salvar alterações" else "Salvar medidas")
-                }
-            }
+                height = 54.dp,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
         }
@@ -298,6 +312,7 @@ private fun MeasurementField(
         isError = error != null,
         supportingText = error?.let { { Text(it) } },
         singleLine = true,
+        shape = RoundedCornerShape(16.dp),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Decimal,
             imeAction = imeAction

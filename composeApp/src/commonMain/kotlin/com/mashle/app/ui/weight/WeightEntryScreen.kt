@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,11 +42,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.ui.components.MashleCard
+import com.mashle.app.ui.components.MashleFeedbackBanner
+import com.mashle.app.ui.components.MashleIconBadge
+import com.mashle.app.ui.components.MashlePrimaryButton
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * Tela de registro (ou edição) de peso corporal com data, hora e nota opcional.
+ * Tela moderna de registro (ou edição) de peso corporal com data, hora e nota opcional.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,8 +71,12 @@ fun WeightEntryScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = {
                     Text(text = if (state.isEditing) "Editar peso" else "Registrar peso")
                 },
@@ -98,30 +109,43 @@ fun WeightEntryScreen(
                 .padding(innerPadding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             val weightPlaceholder = if (state.weightUnit == WeightUnit.KG) "Ex.: 74,2" else "Ex.: 163,5"
 
-            OutlinedTextField(
-                value = state.weightInput,
-                onValueChange = viewModel::onWeightChange,
-                label = { Text("Peso (${state.weightUnit.symbol})") },
-                placeholder = { Text(weightPlaceholder) },
-                suffix = { Text(state.weightUnit.symbol) },
-                isError = state.weightError != null,
-                supportingText = state.weightError?.let { { Text(it) } }
-                    ?: { Text("Você pode usar vírgula ou ponto (ex.: $weightPlaceholder)") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Next
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
+            MashleCard {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MashleIconBadge(icon = Icons.Filled.MonitorWeight)
+                    Text(
+                        text = "Peso corporal",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
 
-            // Data e hora do registro
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = state.weightInput,
+                    onValueChange = viewModel::onWeightChange,
+                    label = { Text("Peso (${state.weightUnit.symbol})") },
+                    placeholder = { Text(weightPlaceholder) },
+                    suffix = { Text(state.weightUnit.symbol) },
+                    isError = state.weightError != null,
+                    supportingText = state.weightError?.let { { Text(it) } }
+                        ?: { Text("Você pode usar vírgula ou ponto (ex.: $weightPlaceholder)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Next
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            MashleCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -153,6 +177,7 @@ fun WeightEntryScreen(
                         placeholder = { Text("DD/MM/AAAA") },
                         isError = state.dateTimeError != null,
                         singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
                             imeAction = ImeAction.Next
@@ -167,6 +192,7 @@ fun WeightEntryScreen(
                         placeholder = { Text("HH:MM") },
                         isError = state.dateTimeError != null,
                         singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
                             imeAction = ImeAction.Next
@@ -182,53 +208,38 @@ fun WeightEntryScreen(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-            }
 
-            // Nota opcional
-            OutlinedTextField(
-                value = state.noteInput,
-                onValueChange = viewModel::onNoteChange,
-                label = { Text("Nota (opcional)") },
-                placeholder = { Text("Ex.: Em jejum, após treino...") },
-                supportingText = {
-                    Text("${state.noteInput.length}/${WeightEntryViewModel.MAX_NOTE_LENGTH}")
-                },
-                minLines = 2,
-                maxLines = 4,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = ImeAction.Done
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            state.generalError?.let { errorMsg ->
-                Text(
-                    text = errorMsg,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error
+                OutlinedTextField(
+                    value = state.noteInput,
+                    onValueChange = viewModel::onNoteChange,
+                    label = { Text("Nota (opcional)") },
+                    placeholder = { Text("Ex.: Em jejum, após treino...") },
+                    supportingText = {
+                        Text("${state.noteInput.length}/${WeightEntryViewModel.MAX_NOTE_LENGTH}")
+                    },
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done
+                    ),
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
+            MashleFeedbackBanner(message = state.generalError, isError = true)
+
             Spacer(modifier = Modifier.height(4.dp))
 
-            Button(
+            MashlePrimaryButton(
+                text = if (state.isEditing) "Salvar alterações" else "Salvar peso",
+                icon = Icons.Filled.Check,
+                isLoading = state.isSaving,
                 onClick = viewModel::save,
-                enabled = !state.isSaving,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                if (state.isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text(text = if (state.isEditing) "Salvar alterações" else "Salvar peso")
-                }
-            }
+                height = 54.dp,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

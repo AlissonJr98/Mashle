@@ -1,5 +1,9 @@
 package com.mashle.app.ui.home
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,28 +14,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingFlat
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Straighten
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.LengthUnit
@@ -41,15 +48,26 @@ import com.mashle.app.domain.util.ChartPeriod
 import com.mashle.app.domain.util.DateTimeUtils
 import com.mashle.app.domain.util.GoalProgressResult
 import com.mashle.app.domain.util.UnitConverter
+import com.mashle.app.ui.components.MashleAnimatedProgressBar
+import com.mashle.app.ui.components.MashleCard
+import com.mashle.app.ui.components.MashleFadeInItem
+import com.mashle.app.ui.components.MashleHeroCard
+import com.mashle.app.ui.components.MashleIconBadge
+import com.mashle.app.ui.components.MashleLogoMark
+import com.mashle.app.ui.components.MashlePrimaryButton
+import com.mashle.app.ui.components.MashleSecondaryButton
+import com.mashle.app.ui.theme.MashleMintGlow
+import com.mashle.app.ui.theme.MashleNeonMint
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
 
 /**
- * Tela inicial (Dashboard) do Mashle:
- * - Peso atual, variação e classificação de IMC.
- * - Progresso visual até a meta de peso.
- * - Gráfico de evolução desenhado com Canvas (filtros: 7 dias, 30 dias, 3 meses, tudo).
- * - Resumo das últimas medidas corporais e atalhos rápidos.
+ * Tela inicial (Dashboard) do Mashle 2.0:
+ * - Cartão Hero com a identidade da logo (#293237 + #7CE7AA), peso atual, IMC e variação.
+ * - Botões modernos com gradiente e micro-animações elásticas.
+ * - Barra animada de progresso até a meta.
+ * - Gráfico Bézier animado em Canvas (7d / 30d / 3m / tudo).
+ * - Resumo das últimas medidas corporais.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -64,78 +82,110 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Cabeçalho de saudação
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = if (state.userName.isNotBlank()) "Olá, ${state.userName}!" else "Mashle",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "Seu acompanhamento corporal local e privado",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        // Atalhos rápidos para registrar peso ou medidas
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Button(
-                onClick = onAddWeightClick,
-                modifier = Modifier.weight(1f)
+        // Cabeçalho com marca Mashle
+        MashleFadeInItem(index = 0) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(imageVector = Icons.Filled.Add, contentDescription = null)
-                Spacer(modifier = Modifier.padding(horizontal = 4.dp))
-                Text("Registrar peso")
-            }
-
-            OutlinedButton(
-                onClick = onAddMeasurementClick,
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(imageVector = Icons.Filled.Straighten, contentDescription = null)
-                Spacer(modifier = Modifier.padding(horizontal = 4.dp))
-                Text("Medidas")
+                MashleLogoMark(size = 44.dp, cornerRadius = 13.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = if (state.userName.isNotBlank()) "Olá, ${state.userName}!" else "Mashle",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "Acompanhe sua evolução corporal",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
-        // Cartão principal: Peso atual + IMC
-        CurrentWeightAndBmiCard(state = state)
-
-        // Cartão de progresso até a meta
-        state.goalProgress?.let { progress ->
-            GoalProgressCard(
-                progress = progress,
-                weightUnit = state.weightUnit
-            )
+        // Cartão Hero principal: Peso atual + IMC + Variação
+        MashleFadeInItem(index = 1) {
+            CurrentWeightAndBmiHeroCard(state = state)
         }
 
-        // Cartão do gráfico de evolução em Canvas
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+        // Atalhos rápidos com botões modernos animados
+        MashleFadeInItem(index = 2) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "Evolução do peso",
-                    style = MaterialTheme.typography.titleMedium
+                MashlePrimaryButton(
+                    text = "Registrar peso",
+                    icon = Icons.Filled.Add,
+                    onClick = onAddWeightClick,
+                    modifier = Modifier.weight(1.15f)
                 )
+
+                MashleSecondaryButton(
+                    text = "Medidas",
+                    icon = Icons.Filled.Straighten,
+                    onClick = onAddMeasurementClick,
+                    modifier = Modifier.weight(0.85f)
+                )
+            }
+        }
+
+        // Cartão de progresso animado até a meta
+        state.goalProgress?.let { progress ->
+            MashleFadeInItem(index = 3) {
+                GoalProgressCard(
+                    progress = progress,
+                    weightUnit = state.weightUnit
+                )
+            }
+        }
+
+        // Cartão do gráfico Bézier animado
+        MashleFadeInItem(index = 4) {
+            MashleCard {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MashleIconBadge(icon = Icons.AutoMirrored.Filled.ShowChart)
+                    Column {
+                        Text(
+                            text = "Evolução do peso",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "Curva histórica no período selecionado",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
 
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ChartPeriod.entries.forEach { period ->
+                        val selected = state.selectedPeriod == period
                         FilterChip(
-                            selected = state.selectedPeriod == period,
+                            selected = selected,
                             onClick = { viewModel.onPeriodSelected(period) },
-                            label = { Text(period.labelPtBr) }
+                            label = {
+                                Text(
+                                    text = period.labelPtBr,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
                         )
                     }
                 }
@@ -157,108 +207,124 @@ fun HomeScreen(
         }
 
         // Cartão das últimas medidas corporais
-        LatestMeasurementCard(
-            entry = state.latestMeasurement,
-            lengthUnit = state.lengthUnit
-        )
+        MashleFadeInItem(index = 5) {
+            LatestMeasurementCard(
+                entry = state.latestMeasurement,
+                lengthUnit = state.lengthUnit
+            )
+        }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
     }
 }
 
 @Composable
-private fun CurrentWeightAndBmiCard(state: HomeUiState) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+private fun CurrentWeightAndBmiHeroCard(state: HomeUiState) {
+    MashleHeroCard {
+        val latest = state.latestWeight
+        if (latest == null) {
+            Text(
+                text = "PESO ATUAL",
+                style = MaterialTheme.typography.labelMedium,
+                color = MashleNeonMint
+            )
+            Text(
+                text = "Comece sua jornada",
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color.White
+            )
+            Text(
+                text = "Toque em \"Registrar peso\" abaixo para desbloquear seu IMC, barra de meta e gráfico animado!",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xFFC5D2D6)
+            )
+            return@MashleHeroCard
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
         ) {
-            val latest = state.latestWeight
-            if (latest == null) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Peso atual",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    text = "PESO ATUAL",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MashleNeonMint
                 )
                 Text(
-                    text = "Nenhum peso registrado ainda. Toque em \"Registrar peso\" acima para ver seu IMC, progresso e gráfico!",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    text = UnitConverter.formatWeight(latest.weightKg, state.weightUnit),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = Color.White
                 )
-                return@Column
+                Text(
+                    text = DateTimeUtils.formatDateTimeBr(latest.recordedAtEpochMillis),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFB5C4C9)
+                )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "Peso atual",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = UnitConverter.formatWeight(latest.weightKg, state.weightUnit),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = DateTimeUtils.formatDateTimeBr(latest.recordedAtEpochMillis),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-
-                // Selo de IMC
-                state.bmiResult?.let { bmi ->
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+            // Selo de IMC estilo glass escuro
+            state.bmiResult?.let { bmi ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White.copy(alpha = 0.09f),
+                    border = BorderStroke(1.dp, MashleNeonMint.copy(alpha = 0.35f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.End
                     ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.End
-                        ) {
-                            Text(
-                                text = "IMC ${UnitConverter.formatDecimal(bmi.value, 1)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = bmi.category.labelPtBr,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = "IMC ${UnitConverter.formatDecimal(bmi.value, 1)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MashleMintGlow
+                        )
+                        Text(
+                            text = bmi.category.labelPtBr,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFD5E3E7)
+                        )
                     }
                 }
             }
+        }
 
-            // Variação em relação ao registro anterior
-            state.deltaFromPreviousKg?.let { deltaKg ->
-                val displayDelta = UnitConverter.toDisplayWeight(abs(deltaKg), state.weightUnit)
-                val sign = when {
-                    deltaKg > 0.01 -> "+"
-                    deltaKg < -0.01 -> "-"
-                    else -> ""
-                }
-                val text = if (sign.isEmpty()) {
-                    "Sem alteração desde o registro anterior"
-                } else {
-                    "$sign${UnitConverter.formatDecimal(displayDelta, 1)} ${state.weightUnit.symbol} em relação ao registro anterior"
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f))
+        // Variação em relação ao registro anterior
+        state.deltaFromPreviousKg?.let { deltaKg ->
+            val displayDelta = UnitConverter.toDisplayWeight(abs(deltaKg), state.weightUnit)
+            val sign = when {
+                deltaKg > 0.01 -> "+"
+                deltaKg < -0.01 -> "-"
+                else -> ""
+            }
+            val trendIcon = when {
+                deltaKg > 0.01 -> Icons.AutoMirrored.Filled.TrendingUp
+                deltaKg < -0.01 -> Icons.AutoMirrored.Filled.TrendingDown
+                else -> Icons.AutoMirrored.Filled.TrendingFlat
+            }
+            val text = if (sign.isEmpty()) {
+                "Sem alteração desde o último registro"
+            } else {
+                "$sign${UnitConverter.formatDecimal(displayDelta, 1)} ${state.weightUnit.symbol} em relação ao registro anterior"
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = trendIcon,
+                    contentDescription = null,
+                    tint = MashleNeonMint,
+                    modifier = Modifier.size(18.dp)
+                )
                 Text(
                     text = text,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = Color(0xFFD5E3E7)
                 )
             }
         }
@@ -270,69 +336,69 @@ private fun GoalProgressCard(
     progress: GoalProgressResult,
     weightUnit: WeightUnit
 ) {
-    val percent = (progress.progressFraction * 100f).toInt().coerceIn(0, 100)
+    val targetPercent = (progress.progressFraction * 100f).toInt().coerceIn(0, 100)
+    val animatedPercent by animateIntAsState(
+        targetValue = targetPercent,
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "goal_percent"
+    )
     val targetStr = UnitConverter.formatWeight(progress.targetWeightKg, weightUnit)
     val remainingStr = UnitConverter.formatWeight(progress.remainingKg, weightUnit)
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+    MashleCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Flag,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                MashleIconBadge(icon = Icons.Filled.Flag)
+                Column {
                     Text(
                         text = "Progresso até a meta",
                         style = MaterialTheme.typography.titleMedium
                     )
+                    Text(
+                        text = "Alvo: $targetStr",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Text(
-                    text = "$percent%",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
             }
-
-            LinearProgressIndicator(
-                progress = { progress.progressFraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
             ) {
-                val statusText = when {
-                    progress.isGoalReached -> "Meta atingida! Parabéns!"
-                    progress.isLosingGoal -> "Faltam $remainingStr para atingir"
-                    else -> "Faltam $remainingStr para ganhar"
-                }
                 Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Meta: $targetStr",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "$animatedPercent%",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
         }
+
+        MashleAnimatedProgressBar(progress = progress.progressFraction)
+
+        val statusText = when {
+            progress.isGoalReached -> "Meta atingida! Parabéns pela constância!"
+            progress.isLosingGoal -> "Faltam $remainingStr para atingir sua meta"
+            else -> "Faltam $remainingStr para alcançar seu objetivo"
+        }
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (progress.isGoalReached) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (progress.isGoalReached) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
+        )
     }
 }
 
@@ -342,49 +408,75 @@ private fun LatestMeasurementCard(
     entry: MeasurementEntry?,
     lengthUnit: LengthUnit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+    MashleCard {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Últimas medidas corporais",
-                style = MaterialTheme.typography.titleMedium
+            MashleIconBadge(
+                icon = Icons.Filled.Straighten,
+                tint = MaterialTheme.colorScheme.tertiary
             )
-
-            if (entry == null) {
+            Column {
                 Text(
-                    text = "Você ainda não registrou medidas de cintura, quadril, peito, braço, coxa ou pescoço.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "Últimas medidas corporais",
+                    style = MaterialTheme.typography.titleMedium
                 )
-                return@Column
+                if (entry != null) {
+                    Text(
+                        text = DateTimeUtils.formatDateTimeBr(entry.recordedAtEpochMillis),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
+        }
 
+        if (entry == null) {
             Text(
-                text = DateTimeUtils.formatDateTimeBr(entry.recordedAtEpochMillis),
-                style = MaterialTheme.typography.bodySmall,
+                text = "Você ainda não registrou medidas de cintura, quadril, peito, braço, coxa ou pescoço.",
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            return@MashleCard
+        }
 
-            val chips = buildList {
-                entry.waistCm?.let { add("Cintura: ${UnitConverter.formatLength(it, lengthUnit)}") }
-                entry.hipCm?.let { add("Quadril: ${UnitConverter.formatLength(it, lengthUnit)}") }
-                entry.chestCm?.let { add("Peito: ${UnitConverter.formatLength(it, lengthUnit)}") }
-                entry.armCm?.let { add("Braço: ${UnitConverter.formatLength(it, lengthUnit)}") }
-                entry.thighCm?.let { add("Coxa: ${UnitConverter.formatLength(it, lengthUnit)}") }
-                entry.neckCm?.let { add("Pescoço: ${UnitConverter.formatLength(it, lengthUnit)}") }
-            }
+        val items = buildList {
+            entry.waistCm?.let { add("Cintura" to UnitConverter.formatLength(it, lengthUnit)) }
+            entry.hipCm?.let { add("Quadril" to UnitConverter.formatLength(it, lengthUnit)) }
+            entry.chestCm?.let { add("Peito" to UnitConverter.formatLength(it, lengthUnit)) }
+            entry.armCm?.let { add("Braço" to UnitConverter.formatLength(it, lengthUnit)) }
+            entry.thighCm?.let { add("Coxa" to UnitConverter.formatLength(it, lengthUnit)) }
+            entry.neckCm?.let { add("Pescoço" to UnitConverter.formatLength(it, lengthUnit)) }
+        }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                chips.forEach { label ->
-                    AssistChip(
-                        onClick = {},
-                        label = { Text(label) }
-                    )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items.forEach { (label, value) ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
         }

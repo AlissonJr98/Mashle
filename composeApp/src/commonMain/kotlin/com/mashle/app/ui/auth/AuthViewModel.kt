@@ -198,7 +198,8 @@ class AuthViewModel(
                     it.copy(isLoading = false, generalError = result.message)
                 }
 
-                is AuthResult.Success -> _uiState.update { it.copy(isLoading = false) }
+                is AuthResult.Success,
+                AuthResult.AccountDeleted -> _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
@@ -217,7 +218,8 @@ class AuthViewModel(
                 it.copy(isLoading = false, generalError = result.message)
             }
 
-            AuthResult.EmailSent -> _uiState.update { it.copy(isLoading = false) }
+            AuthResult.EmailSent,
+            AuthResult.AccountDeleted -> _uiState.update { it.copy(isLoading = false) }
         }
     }
 

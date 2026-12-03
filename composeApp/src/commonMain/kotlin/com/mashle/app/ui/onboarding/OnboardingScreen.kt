@@ -11,17 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -32,6 +30,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,10 +40,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.Sex
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.ui.components.MashleCard
+import com.mashle.app.ui.components.MashleFadeInItem
+import com.mashle.app.ui.components.MashleFeedbackBanner
+import com.mashle.app.ui.components.MashleHeroCard
+import com.mashle.app.ui.components.MashleLogoMark
+import com.mashle.app.ui.components.MashlePrimaryButton
+import com.mashle.app.ui.theme.MashleNeonMint
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Tela de primeiro acesso (Onboarding) do Mashle.
+ * Tela de primeiro acesso (Onboarding) do Mashle 2.0.
  * Coleta nome, data de nascimento, sexo, unidades, altura e meta de peso.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -69,106 +76,122 @@ fun OnboardingScreen(
                 .fillMaxSize()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
+                .padding(horizontal = 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
+            MashleFadeInItem(index = 0) {
+                MashleHeroCard {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        MashleLogoMark(size = 56.dp, cornerRadius = 16.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Bem-vindo ao Mashle",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Configure seu perfil para calcular seu IMC e sua meta.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFC5D2D6)
+                            )
+                        }
+                    }
 
-            Text(
-                text = "Bem-vindo ao Mashle",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "Vamos configurar seu perfil inicial para calcular seu IMC e acompanhar sua meta.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            // Selo de privacidade local-first
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = "Privacidade total: seus dados ficam salvos apenas no seu aparelho, sem conta e sem nuvem.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-
-            // 1. Nome
-            OutlinedTextField(
-                value = state.name,
-                onValueChange = viewModel::onNameChange,
-                label = { Text("Seu nome") },
-                placeholder = { Text("Ex.: Alisson") },
-                isError = state.nameError != null,
-                supportingText = state.nameError?.let { { Text(it) } },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Words,
-                    imeAction = ImeAction.Next
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // 2. Data de nascimento
-            OutlinedTextField(
-                value = state.birthDate,
-                onValueChange = viewModel::onBirthDateChange,
-                label = { Text("Data de nascimento") },
-                placeholder = { Text("DD/MM/AAAA") },
-                isError = state.birthDateError != null,
-                supportingText = state.birthDateError?.let { { Text(it) } }
-                    ?: { Text("Formato: dia/mês/ano (ex.: 15/05/1998)") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Next
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // 3. Sexo
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Sexo",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Sex.entries.forEach { sexOption ->
-                        FilterChip(
-                            selected = state.sex == sexOption,
-                            onClick = { viewModel.onSexChange(sexOption) },
-                            label = { Text(sexOption.labelPtBr) }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = null,
+                            tint = MashleNeonMint
+                        )
+                        Text(
+                            text = "Seus dados de saúde são criptografados no aparelho e salvos de forma privada na sua conta.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFD5E3E7)
                         )
                     }
                 }
             }
 
-            // 4. Unidades preferidas
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+            // 1. Dados pessoais
+            MashleFadeInItem(index = 1) {
+                MashleCard {
+                    Text(
+                        text = "Sobre você",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+
+                    OutlinedTextField(
+                        value = state.name,
+                        onValueChange = viewModel::onNameChange,
+                        label = { Text("Seu nome") },
+                        placeholder = { Text("Ex.: Alisson") },
+                        isError = state.nameError != null,
+                        supportingText = state.nameError?.let { { Text(it) } },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = state.birthDate,
+                        onValueChange = viewModel::onBirthDateChange,
+                        label = { Text("Data de nascimento") },
+                        placeholder = { Text("DD/MM/AAAA") },
+                        isError = state.birthDateError != null,
+                        supportingText = state.birthDateError?.let { { Text(it) } }
+                            ?: { Text("Formato: dia/mês/ano (ex.: 15/05/1998)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text(
+                        text = "Sexo",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Sex.entries.forEach { sexOption ->
+                            val selected = state.sex == sexOption
+                            FilterChip(
+                                selected = selected,
+                                onClick = { viewModel.onSexChange(sexOption) },
+                                label = {
+                                    Text(
+                                        text = sexOption.labelPtBr,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. Unidades preferidas
+            MashleFadeInItem(index = 2) {
+                MashleCard {
                     Text(
                         text = "Unidades de medida",
                         style = MaterialTheme.typography.titleMedium
@@ -182,10 +205,21 @@ fun OnboardingScreen(
                         Text(text = "Peso", style = MaterialTheme.typography.bodyLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             WeightUnit.entries.forEach { unit ->
+                                val selected = state.weightUnit == unit
                                 FilterChip(
-                                    selected = state.weightUnit == unit,
+                                    selected = selected,
                                     onClick = { viewModel.onWeightUnitChange(unit) },
-                                    label = { Text(unit.symbol) }
+                                    label = {
+                                        Text(
+                                            text = unit.symbol,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
                                 )
                             }
                         }
@@ -199,10 +233,21 @@ fun OnboardingScreen(
                         Text(text = "Altura e medidas", style = MaterialTheme.typography.bodyLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             LengthUnit.entries.forEach { unit ->
+                                val selected = state.lengthUnit == unit
                                 FilterChip(
-                                    selected = state.lengthUnit == unit,
+                                    selected = selected,
                                     onClick = { viewModel.onLengthUnitChange(unit) },
-                                    label = { Text(unit.symbol) }
+                                    label = {
+                                        Text(
+                                            text = unit.symbol,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
                                 )
                             }
                         }
@@ -210,66 +255,61 @@ fun OnboardingScreen(
                 }
             }
 
-            // 5. Altura
-            val heightExample = if (state.lengthUnit == LengthUnit.CM) "Ex.: 175" else "Ex.: 68,9"
-            OutlinedTextField(
-                value = state.height,
-                onValueChange = viewModel::onHeightChange,
-                label = { Text("Altura (${state.lengthUnit.symbol})") },
-                placeholder = { Text(heightExample) },
-                isError = state.heightError != null,
-                supportingText = state.heightError?.let { { Text(it) } },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Next
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
+            // 3. Altura e meta
+            MashleFadeInItem(index = 3) {
+                MashleCard {
+                    Text(
+                        text = "Altura e meta",
+                        style = MaterialTheme.typography.titleMedium
+                    )
 
-            // 6. Meta de peso
-            val targetExample = if (state.weightUnit == WeightUnit.KG) "Ex.: 72,5" else "Ex.: 160,0"
-            OutlinedTextField(
-                value = state.targetWeight,
-                onValueChange = viewModel::onTargetWeightChange,
-                label = { Text("Meta de peso (${state.weightUnit.symbol})") },
-                placeholder = { Text(targetExample) },
-                isError = state.targetWeightError != null,
-                supportingText = state.targetWeightError?.let { { Text(it) } },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Done
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
+                    val heightExample = if (state.lengthUnit == LengthUnit.CM) "Ex.: 175" else "Ex.: 68,9"
+                    OutlinedTextField(
+                        value = state.height,
+                        onValueChange = viewModel::onHeightChange,
+                        label = { Text("Altura (${state.lengthUnit.symbol})") },
+                        placeholder = { Text(heightExample) },
+                        isError = state.heightError != null,
+                        supportingText = state.heightError?.let { { Text(it) } },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
-            state.generalError?.let { errorMsg ->
-                Text(
-                    text = errorMsg,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error
-                )
+                    val targetExample = if (state.weightUnit == WeightUnit.KG) "Ex.: 72,5" else "Ex.: 160,0"
+                    OutlinedTextField(
+                        value = state.targetWeight,
+                        onValueChange = viewModel::onTargetWeightChange,
+                        label = { Text("Meta de peso (${state.weightUnit.symbol})") },
+                        placeholder = { Text(targetExample) },
+                        isError = state.targetWeightError != null,
+                        supportingText = state.targetWeightError?.let { { Text(it) } },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Done
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            MashleFeedbackBanner(message = state.generalError, isError = true)
 
-            Button(
-                onClick = viewModel::submit,
-                enabled = !state.isSaving,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                if (state.isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text(text = "Começar")
-                }
+            MashleFadeInItem(index = 4) {
+                MashlePrimaryButton(
+                    text = "Começar minha jornada",
+                    icon = Icons.AutoMirrored.Filled.ArrowForward,
+                    isLoading = state.isSaving,
+                    onClick = viewModel::submit,
+                    height = 54.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))

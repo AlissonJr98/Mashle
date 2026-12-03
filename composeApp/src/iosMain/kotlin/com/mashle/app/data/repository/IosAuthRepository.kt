@@ -30,4 +30,7 @@ class IosAuthRepository : AuthRepository {
     override suspend fun signOut() {
         current.value = null
     }
+
+    override suspend fun deleteAccount(beforeAuthDelete: suspend () -> Unit): AuthResult =
+        AuthResult.Error("Exclusão de conta iOS pendente de configuração no Xcode.")
 }

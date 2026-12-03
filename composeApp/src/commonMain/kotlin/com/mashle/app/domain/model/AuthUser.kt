@@ -17,5 +17,6 @@ data class AuthUser(
 sealed interface AuthResult {
     data class Success(val user: AuthUser) : AuthResult
     data object EmailSent : AuthResult
+    data object AccountDeleted : AuthResult
     data class Error(val message: String) : AuthResult
 }

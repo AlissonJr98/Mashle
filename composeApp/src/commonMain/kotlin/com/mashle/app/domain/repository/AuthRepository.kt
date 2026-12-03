@@ -16,4 +16,11 @@ interface AuthRepository {
     suspend fun signInWithGoogleIdToken(idToken: String): AuthResult
     suspend fun sendPasswordReset(email: String): AuthResult
     suspend fun signOut()
+
+    /**
+     * Exclui permanentemente a conta autenticada.
+     * Executa [beforeAuthDelete] (limpeza dos dados em nuvem enquanto o token ainda é válido)
+     * somente depois de verificar que o login é recente o suficiente para a operação.
+     */
+    suspend fun deleteAccount(beforeAuthDelete: suspend () -> Unit): AuthResult
 }

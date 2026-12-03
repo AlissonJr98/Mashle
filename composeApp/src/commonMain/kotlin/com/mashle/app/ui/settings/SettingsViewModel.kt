@@ -3,6 +3,7 @@ package com.mashle.app.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mashle.app.domain.model.AppPreferences
+import com.mashle.app.domain.model.AuthResult
 import com.mashle.app.domain.model.AuthUser
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.ThemeMode
@@ -46,7 +47,11 @@ data class SettingsUiState(
     val resetStep: ResetConfirmationStep = ResetConfirmationStep.NONE,
     val isResetting: Boolean = false,
     val dataCleared: Boolean = false,
-    val statusMessage: String? = null
+    val deleteAccountStep: ResetConfirmationStep = ResetConfirmationStep.NONE,
+    val isDeletingAccount: Boolean = false,
+    val accountDeleted: Boolean = false,
+    val statusMessage: String? = null,
+    val errorMessage: String? = null
 )
 
 private data class SettingsDialogState(
@@ -59,7 +64,11 @@ private data class SettingsDialogState(
     val resetStep: ResetConfirmationStep = ResetConfirmationStep.NONE,
     val isResetting: Boolean = false,
     val dataCleared: Boolean = false,
-    val statusMessage: String? = null
+    val deleteAccountStep: ResetConfirmationStep = ResetConfirmationStep.NONE,
+    val isDeletingAccount: Boolean = false,
+    val accountDeleted: Boolean = false,
+    val statusMessage: String? = null,
+    val errorMessage: String? = null
 )
 
 /**
@@ -102,7 +111,11 @@ class SettingsViewModel(
             resetStep = dialog.resetStep,
             isResetting = dialog.isResetting,
             dataCleared = dialog.dataCleared,
-            statusMessage = dialog.statusMessage
+            deleteAccountStep = dialog.deleteAccountStep,
+            isDeletingAccount = dialog.isDeletingAccount,
+            accountDeleted = dialog.accountDeleted,
+            statusMessage = dialog.statusMessage,
+            errorMessage = dialog.errorMessage
         )
     }.stateIn(
         scope = viewModelScope,
@@ -284,8 +297,75 @@ class SettingsViewModel(
                     it.copy(
                         isResetting = false,
                         resetStep = ResetConfirmationStep.NONE,
-                        statusMessage = "Não foi possível apagar os dados agora. Tente novamente."
+                        errorMessage = "Não foi possível apagar os dados agora. Tente novamente."
                     )
+                }
+            }
+        }
+    }
+
+    fun onStartDeleteAccount() {
+        dialogState.update {
+            it.copy(
+                deleteAccountStep = ResetConfirmationStep.FIRST_WARNING,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun onAdvanceDeleteAccountConfirmation() {
+        dialogState.update {
+            it.copy(deleteAccountStep = ResetConfirmationStep.FINAL_CONFIRMATION)
+        }
+    }
+
+    fun onCancelDeleteAccount() {
+        if (!dialogState.value.isDeletingAccount) {
+            dialogState.update { it.copy(deleteAccountStep = ResetConfirmationStep.NONE) }
+        }
+    }
+
+    fun onConfirmDeleteAccount() {
+        if (dialogState.value.isDeletingAccount) return
+        viewModelScope.launch {
+            dialogState.update { it.copy(isDeletingAccount = true, errorMessage = null, statusMessage = null) }
+            val result = authRepository.deleteAccount {
+                cloudSyncRepository.clearCloudPrivateData()
+            }
+            when (result) {
+                AuthResult.AccountDeleted -> {
+                    weightRepository.deleteAll()
+                    measurementRepository.deleteAll()
+                    userProfileRepository.deleteProfile()
+                    preferencesRepository.clearAll()
+                    dialogState.update {
+                        it.copy(
+                            isDeletingAccount = false,
+                            deleteAccountStep = ResetConfirmationStep.NONE,
+                            accountDeleted = true
+                        )
+                    }
+                }
+
+                is AuthResult.Error -> {
+                    dialogState.update {
+                        it.copy(
+                            isDeletingAccount = false,
+                            deleteAccountStep = ResetConfirmationStep.NONE,
+                            errorMessage = result.message
+                        )
+                    }
+                }
+
+                else -> {
+                    dialogState.update {
+                        it.copy(
+                            isDeletingAccount = false,
+                            deleteAccountStep = ResetConfirmationStep.NONE,
+                            errorMessage = "Não foi possível excluir sua conta agora. Tente novamente."
+                        )
+                    }
                 }
             }
         }
