@@ -73,3 +73,10 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 - [x] **Etapa 14:** Logo oficial nos ícones + tela de login estilizada + sincronização automática + Perfil social (`@usuario`), privacidade configurável e Conquistas
 - [x] **Etapa 15:** Amigos (busca por `@usuario`, convites, aceitar/recusar, remover) e Feed de Conquistas com reações (`👏` `🔥` `💪`)
 - [x] **Etapa 16:** Auditoria final de `firestore.rules`, exclusão completa da conta (Auth + Nuvem + Local), renovação visual completa com botões modernos e animações, testes finais e build Release R8
+
+### Evolução v3.0 — Gráficos Interativos, Inteligência Corporal, Engajamento e Widget
+- [x] **Etapa 17:** Gráfico interativo com toque/arraste (tooltip), linha de tendência (média móvel 7 dias) e gráfico de evolução de medidas corporais
+- [ ] **Etapa 18:** Estimativa de % de gordura corporal (US Navy), resumo mensal e exportação de relatório CSV/PDF
+- [ ] **Etapa 19:** Animação de confete e haptics, badges de convites/reações e lembretes locais configuráveis
+- [ ] **Etapa 20:** Cartão compartilhável de conquistas (WhatsApp/Stories) e ranking de constância entre amigos
+- [ ] **Etapa 21:** Widget Android na tela inicial + preparação para Google Play Store (Política de Privacidade e `.aab`)

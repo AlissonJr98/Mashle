@@ -4,7 +4,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -37,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.util.BodyMeasurementType
 import com.mashle.app.domain.util.ChartPeriod
 import com.mashle.app.domain.util.DateTimeUtils
 import com.mashle.app.domain.util.GoalProgressResult
@@ -56,18 +61,19 @@ import com.mashle.app.ui.components.MashleIconBadge
 import com.mashle.app.ui.components.MashleLogoMark
 import com.mashle.app.ui.components.MashlePrimaryButton
 import com.mashle.app.ui.components.MashleSecondaryButton
+import com.mashle.app.ui.theme.MashleAmber
 import com.mashle.app.ui.theme.MashleMintGlow
 import com.mashle.app.ui.theme.MashleNeonMint
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
 
 /**
- * Tela inicial (Dashboard) do Mashle 2.0:
+ * Tela inicial (Dashboard) do Mashle 3.0:
  * - Cartão Hero com a identidade da logo (#293237 + #7CE7AA), peso atual, IMC e variação.
  * - Botões modernos com gradiente e micro-animações elásticas.
  * - Barra animada de progresso até a meta.
- * - Gráfico Bézier animado em Canvas (7d / 30d / 3m / tudo).
- * - Resumo das últimas medidas corporais.
+ * - Gráfico Bézier interativo de peso com toque/arraste e linha de tendência (média móvel 7 dias).
+ * - Gráfico Bézier interativo de evolução das medidas corporais + últimas medidas.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -145,25 +151,58 @@ fun HomeScreen(
             }
         }
 
-        // Cartão do gráfico Bézier animado
+        // Cartão do gráfico interativo de peso + tendência 7d
         MashleFadeInItem(index = 4) {
             MashleCard {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    MashleIconBadge(icon = Icons.AutoMirrored.Filled.ShowChart)
-                    Column {
-                        Text(
-                            text = "Evolução do peso",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = "Curva histórica no período selecionado",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MashleIconBadge(icon = Icons.AutoMirrored.Filled.ShowChart)
+                        Column {
+                            Text(
+                                text = "Evolução do peso",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = state.latestTrendKg?.let { trend ->
+                                    "Tendência 7d: ${UnitConverter.formatWeight(trend, state.weightUnit)}"
+                                } ?: "Curva histórica no período",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
+
+                    FilterChip(
+                        selected = state.showMovingAverage,
+                        onClick = viewModel::onToggleMovingAverage,
+                        leadingIcon = {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (state.showMovingAverage) MashleAmber else MaterialTheme.colorScheme.outline)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = "Média 7d",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MashleAmber.copy(alpha = 0.18f),
+                            selectedLabelColor = MaterialTheme.colorScheme.onSurface
+                        )
+                    )
                 }
 
                 FlowRow(
@@ -191,12 +230,13 @@ fun HomeScreen(
                 }
 
                 WeightEvolutionChart(
-                    entriesAscending = state.chartEntries,
+                    pointsAscending = state.weightChartPoints,
                     weightUnit = state.weightUnit,
-                    targetWeightKg = state.targetWeightKg
+                    targetWeightKg = state.targetWeightKg,
+                    showTrendLine = state.showMovingAverage
                 )
 
-                if (state.targetWeightKg != null && state.chartEntries.isNotEmpty()) {
+                if (state.targetWeightKg != null && state.weightChartPoints.isNotEmpty()) {
                     Text(
                         text = "Linha tracejada indica sua meta (${UnitConverter.formatWeight(state.targetWeightKg!!, state.weightUnit)}) quando está na faixa do gráfico.",
                         style = MaterialTheme.typography.labelSmall,
@@ -206,8 +246,18 @@ fun HomeScreen(
             }
         }
 
+        // Cartão de evolução das medidas corporais (interativo por parte do corpo)
+        if (state.availableMeasurementTypes.isNotEmpty()) {
+            MashleFadeInItem(index = 5) {
+                MeasurementEvolutionCard(
+                    state = state,
+                    onSelectType = viewModel::onMeasurementTypeSelected
+                )
+            }
+        }
+
         // Cartão das últimas medidas corporais
-        MashleFadeInItem(index = 5) {
+        MashleFadeInItem(index = 6) {
             LatestMeasurementCard(
                 entry = state.latestMeasurement,
                 lengthUnit = state.lengthUnit
@@ -215,6 +265,93 @@ fun HomeScreen(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MeasurementEvolutionCard(
+    state: HomeUiState,
+    onSelectType: (BodyMeasurementType) -> Unit
+) {
+    MashleCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MashleIconBadge(
+                    icon = Icons.Filled.Straighten,
+                    tint = MaterialTheme.colorScheme.tertiary
+                )
+                Column {
+                    Text(
+                        text = "Evolução de medidas",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = "${state.selectedMeasurementType.labelPtBr} • ${state.selectedPeriod.labelPtBr}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            state.measurementPeriodDeltaCm?.let { deltaCm ->
+                val displayDelta = UnitConverter.toDisplayLength(abs(deltaCm), state.lengthUnit)
+                val sign = when {
+                    deltaCm > 0.05 -> "+"
+                    deltaCm < -0.05 -> "-"
+                    else -> ""
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer
+                ) {
+                    Text(
+                        text = if (sign.isEmpty()) "0,0 ${state.lengthUnit.symbol}" else "$sign${UnitConverter.formatDecimal(displayDelta, 1)} ${state.lengthUnit.symbol}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            state.availableMeasurementTypes.forEach { type ->
+                val selected = state.selectedMeasurementType == type
+                FilterChip(
+                    selected = selected,
+                    onClick = { onSelectType(type) },
+                    label = {
+                        Text(
+                            text = type.labelPtBr,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                )
+            }
+        }
+
+        MeasurementEvolutionChart(
+            pointsAscending = state.measurementChartPoints,
+            lengthUnit = state.lengthUnit,
+            measurementLabel = state.selectedMeasurementType.labelPtBr.lowercase()
+        )
     }
 }
 
@@ -264,7 +401,6 @@ private fun CurrentWeightAndBmiHeroCard(state: HomeUiState) {
                 )
             }
 
-            // Selo de IMC estilo glass escuro
             state.bmiResult?.let { bmi ->
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -291,7 +427,6 @@ private fun CurrentWeightAndBmiHeroCard(state: HomeUiState) {
             }
         }
 
-        // Variação em relação ao registro anterior
         state.deltaFromPreviousKg?.let { deltaKg ->
             val displayDelta = UnitConverter.toDisplayWeight(abs(deltaKg), state.weightUnit)
             val sign = when {

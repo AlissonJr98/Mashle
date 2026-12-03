@@ -1,5 +1,6 @@
 package com.mashle.app.domain.util
 
+import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.WeightEntry
 import kotlin.math.abs
 import kotlin.test.Test
@@ -13,7 +14,6 @@ class HealthMetricsCalculatorTest {
 
     @Test
     fun calculaImcEClassificacaoCorretamente() {
-        // 70 kg / (1.75 m)^2 = 22.857... -> Peso normal
         val normal = HealthMetricsCalculator.calculateBmi(weightKg = 70.0, heightCm = 175.0)
         assertNotNull(normal)
         assertTrue(abs(normal.value - 22.857) < 0.01)
@@ -28,7 +28,6 @@ class HealthMetricsCalculatorTest {
 
     @Test
     fun validaFronteirasExatasDeImcEEntradasInvalidas() {
-        // Para altura de 100 cm (1 m), o IMC é numericamente igual ao peso em kg
         assertEquals(BmiCategory.UNDERWEIGHT, HealthMetricsCalculator.calculateBmi(18.49, 100.0)?.category)
         assertEquals(BmiCategory.NORMAL, HealthMetricsCalculator.calculateBmi(18.5, 100.0)?.category)
         assertEquals(BmiCategory.OVERWEIGHT, HealthMetricsCalculator.calculateBmi(25.0, 100.0)?.category)
@@ -36,7 +35,6 @@ class HealthMetricsCalculatorTest {
         assertEquals(BmiCategory.OBESE_2, HealthMetricsCalculator.calculateBmi(35.0, 100.0)?.category)
         assertEquals(BmiCategory.OBESE_3, HealthMetricsCalculator.calculateBmi(40.0, 100.0)?.category)
 
-        // Entradas inválidas, NaN ou infinito nunca travam o aplicativo
         assertNull(HealthMetricsCalculator.calculateBmi(0.0, 175.0))
         assertNull(HealthMetricsCalculator.calculateBmi(70.0, 0.0))
         assertNull(HealthMetricsCalculator.calculateBmi(-10.0, 175.0))
@@ -56,7 +54,6 @@ class HealthMetricsCalculatorTest {
         assertFalse(mid.isGoalReached)
         assertTrue(mid.isLosingGoal)
 
-        // Meta atingida ou ultrapassada
         val reached = HealthMetricsCalculator.calculateGoalProgress(
             startWeightKg = 80.0,
             currentWeightKg = 69.5,
@@ -66,7 +63,6 @@ class HealthMetricsCalculatorTest {
         assertEquals(0.0, reached.remainingKg)
         assertTrue(reached.isGoalReached)
 
-        // Foi na direção oposta -> progresso trava em 0% (não fica negativo)
         val regressed = HealthMetricsCalculator.calculateGoalProgress(
             startWeightKg = 80.0,
             currentWeightKg = 82.0,
@@ -89,7 +85,6 @@ class HealthMetricsCalculatorTest {
         assertFalse(gaining.isGoalReached)
         assertFalse(gaining.isLosingGoal)
 
-        // Quando o peso inicial já está na meta
         val alreadyAtGoal = HealthMetricsCalculator.calculateGoalProgress(
             startWeightKg = 70.0,
             currentWeightKg = 70.0,
@@ -123,5 +118,55 @@ class HealthMetricsCalculatorTest {
 
         val all = HealthMetricsCalculator.filterWeightsForChart(entries, ChartPeriod.ALL, now)
         assertEquals(listOf(4L, 3L, 2L, 1L), all.map { it.id })
+    }
+
+    @Test
+    fun calculaMediaMovelDe7DiasCorretamente() {
+        val dayMs = 24L * 60L * 60L * 1000L
+        val base = 100L * dayMs
+
+        val entries = listOf(
+            WeightEntry(id = 1, weightKg = 80.0, recordedAtEpochMillis = base),
+            WeightEntry(id = 2, weightKg = 78.0, recordedAtEpochMillis = base + 2 * dayMs),
+            WeightEntry(id = 3, weightKg = 76.0, recordedAtEpochMillis = base + 6 * dayMs),
+            // 10 dias depois do id=1: janela de 7 dias inclui apenas id=3 (dia 6) e id=4 (dia 10)
+            WeightEntry(id = 4, weightKg = 74.0, recordedAtEpochMillis = base + 10 * dayMs)
+        )
+
+        val trend = HealthMetricsCalculator.calculateMovingAverageTrend(entries, windowDays = 7)
+        assertEquals(80.0, trend[1L]!!, 0.001)
+        assertEquals(79.0, trend[2L]!!, 0.001) // (80 + 78) / 2
+        assertEquals(78.0, trend[3L]!!, 0.001) // (80 + 78 + 76) / 3
+        assertEquals(75.0, trend[4L]!!, 0.001) // (76 + 74) / 2
+    }
+
+    @Test
+    fun montaSerieDeMedidasPorTipoEPeriodo() {
+        val dayMs = 24L * 60L * 60L * 1000L
+        val now = 200L * dayMs
+
+        val entries = listOf(
+            MeasurementEntry(id = 3, recordedAtEpochMillis = now - 1 * dayMs, waistCm = 80.0, armCm = 35.0),
+            MeasurementEntry(id = 2, recordedAtEpochMillis = now - 10 * dayMs, waistCm = 82.0, armCm = null),
+            MeasurementEntry(id = 1, recordedAtEpochMillis = now - 50 * dayMs, waistCm = 85.0, armCm = 34.0)
+        )
+
+        val waist30d = HealthMetricsCalculator.buildMeasurementChartPoints(
+            allMeasurements = entries,
+            type = BodyMeasurementType.WAIST,
+            period = ChartPeriod.DAYS_30,
+            nowEpochMillis = now
+        )
+        assertEquals(listOf(2L, 3L), waist30d.map { it.id })
+        assertEquals(listOf(82.0, 80.0), waist30d.map { it.value })
+
+        val armAll = HealthMetricsCalculator.buildMeasurementChartPoints(
+            allMeasurements = entries,
+            type = BodyMeasurementType.ARM,
+            period = ChartPeriod.ALL,
+            nowEpochMillis = now
+        )
+        assertEquals(listOf(1L, 3L), armAll.map { it.id })
+        assertEquals(listOf(34.0, 35.0), armAll.map { it.value })
     }
 }

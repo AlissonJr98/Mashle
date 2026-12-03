@@ -1,5 +1,6 @@
 package com.mashle.app.domain.util
 
+import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.WeightEntry
 import kotlin.math.abs
 
@@ -34,7 +35,7 @@ data class GoalProgressResult(
 )
 
 /**
- * Filtros de período para o gráfico de evolução na tela inicial.
+ * Filtros de período para os gráficos de evolução na tela inicial.
  */
 enum class ChartPeriod(val labelPtBr: String, val days: Int?) {
     DAYS_7("7 dias", 7),
@@ -44,8 +45,40 @@ enum class ChartPeriod(val labelPtBr: String, val days: Int?) {
 }
 
 /**
- * Regras puras de negócio para IMC, progresso até a meta e filtragem do gráfico.
- * Fica na camada domain para ser 100% testável sem precisar de interface ou Android.
+ * Tipos de medidas corporais suportados no gráfico de evolução de medidas.
+ */
+enum class BodyMeasurementType(val labelPtBr: String) {
+    WAIST("Cintura"),
+    HIP("Quadril"),
+    CHEST("Peito"),
+    ARM("Braço"),
+    THIGH("Coxa"),
+    NECK("Pescoço");
+
+    fun extractCm(entry: MeasurementEntry): Double? = when (this) {
+        WAIST -> entry.waistCm
+        HIP -> entry.hipCm
+        CHEST -> entry.chestCm
+        ARM -> entry.armCm
+        THIGH -> entry.thighCm
+        NECK -> entry.neckCm
+    }
+}
+
+/**
+ * Ponto normalizado para gráficos interativos (peso ou medidas corporais),
+ * com suporte opcional à linha de tendência (média móvel de 7 dias).
+ */
+data class ChartDataPoint(
+    val id: Long,
+    val value: Double,
+    val recordedAtEpochMillis: Long,
+    val trendValue: Double? = null
+)
+
+/**
+ * Regras puras de negócio para IMC, progresso até a meta, filtragem de gráficos
+ * e tendência por média móvel.
  */
 object HealthMetricsCalculator {
 
@@ -88,7 +121,6 @@ object HealthMetricsCalculator {
         val totalDistance = targetWeightKg - startWeightKg
         val isLosingGoal = targetWeightKg < startWeightKg
 
-        // Se o peso inicial já era igual à meta (ou dentro da tolerância)
         if (abs(totalDistance) < GOAL_TOLERANCE_KG) {
             val reached = diffFromTarget <= GOAL_TOLERANCE_KG
             return GoalProgressResult(
@@ -133,5 +165,81 @@ object HealthMetricsCalculator {
             entries.filter { it.recordedAtEpochMillis >= cutoff }
         }
         return filtered.sortedBy { it.recordedAtEpochMillis }
+    }
+
+    /**
+     * Calcula a média móvel em janela deslizante de [windowDays] dias (padrão: 7 dias)
+     * sobre todos os registros ordenados cronologicamente, suavizando oscilações diárias.
+     * Retorna mapa `entryId -> média em kg`.
+     */
+    fun calculateMovingAverageTrend(
+        allEntries: List<WeightEntry>,
+        windowDays: Int = 7
+    ): Map<Long, Double> {
+        if (allEntries.isEmpty() || windowDays <= 0) return emptyMap()
+        val ascending = allEntries.sortedBy { it.recordedAtEpochMillis }
+        val windowMs = windowDays.toLong() * MILLIS_PER_DAY
+        val result = LinkedHashMap<Long, Double>(ascending.size)
+
+        var startIdx = 0
+        var sum = 0.0
+        for (i in ascending.indices) {
+            val current = ascending[i]
+            sum += current.weightKg
+            val minTime = current.recordedAtEpochMillis - windowMs
+            while (startIdx < i && ascending[startIdx].recordedAtEpochMillis < minTime) {
+                sum -= ascending[startIdx].weightKg
+                startIdx++
+            }
+            val count = (i - startIdx + 1).coerceAtLeast(1)
+            result[current.id] = sum / count
+        }
+        return result
+    }
+
+    /**
+     * Monta a série completa de pontos de peso para o período selecionado,
+     * já enriquecida com a média móvel de 7 dias calculada sobre o histórico completo.
+     */
+    fun buildWeightChartPoints(
+        allEntries: List<WeightEntry>,
+        period: ChartPeriod,
+        nowEpochMillis: Long = DateTimeUtils.nowEpochMillis()
+    ): List<ChartDataPoint> {
+        val trendById = calculateMovingAverageTrend(allEntries, windowDays = 7)
+        val filtered = filterWeightsForChart(allEntries, period, nowEpochMillis)
+        return filtered.map { entry ->
+            ChartDataPoint(
+                id = entry.id,
+                value = entry.weightKg,
+                recordedAtEpochMillis = entry.recordedAtEpochMillis,
+                trendValue = trendById[entry.id]
+            )
+        }
+    }
+
+    /**
+     * Monta a série de pontos de uma medida corporal específica (em cm) para o período escolhido.
+     */
+    fun buildMeasurementChartPoints(
+        allMeasurements: List<MeasurementEntry>,
+        type: BodyMeasurementType,
+        period: ChartPeriod,
+        nowEpochMillis: Long = DateTimeUtils.nowEpochMillis()
+    ): List<ChartDataPoint> {
+        val cutoff = period.days?.let { nowEpochMillis - (it.toLong() * MILLIS_PER_DAY) }
+        return allMeasurements
+            .asSequence()
+            .filter { cutoff == null || it.recordedAtEpochMillis >= cutoff }
+            .mapNotNull { entry ->
+                val valueCm = type.extractCm(entry) ?: return@mapNotNull null
+                ChartDataPoint(
+                    id = entry.id,
+                    value = valueCm,
+                    recordedAtEpochMillis = entry.recordedAtEpochMillis
+                )
+            }
+            .sortedBy { it.recordedAtEpochMillis }
+            .toList()
     }
 }
