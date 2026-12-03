@@ -1,6 +1,7 @@
 package com.mashle.app.domain.util
 
 import com.mashle.app.domain.model.MeasurementEntry
+import com.mashle.app.domain.model.Sex
 import com.mashle.app.domain.model.WeightEntry
 import kotlin.math.abs
 import kotlin.test.Test
@@ -168,5 +169,74 @@ class HealthMetricsCalculatorTest {
         )
         assertEquals(listOf(1L, 3L), armAll.map { it.id })
         assertEquals(listOf(34.0, 35.0), armAll.map { it.value })
+    }
+
+    @Test
+    fun calculaPercentualGorduraUsNavyMasculinoEFeminino() {
+        // Masculino: altura 178 cm, cintura 84 cm, pescoço 38 cm (~15.2% -> Fitness)
+        val male = HealthMetricsCalculator.calculateUsNavyBodyFat(
+            sex = Sex.MALE,
+            heightCm = 178.0,
+            waistCm = 84.0,
+            neckCm = 38.0,
+            hipCm = null,
+            latestWeightKg = 78.0
+        )
+        assertNotNull(male)
+        assertTrue(male.percentage in 13.0..18.0)
+        assertEquals(BodyFatCategory.FITNESS, male.category)
+        assertNotNull(male.leanMassKg)
+        assertNotNull(male.fatMassKg)
+        assertTrue(abs((male.leanMassKg + male.fatMassKg) - 78.0) < 0.01)
+
+        // Feminino: altura 165 cm, cintura 70 cm, quadril 96 cm, pescoço 32 cm (~22% -> Fitness)
+        val female = HealthMetricsCalculator.calculateUsNavyBodyFat(
+            sex = Sex.FEMALE,
+            heightCm = 165.0,
+            waistCm = 70.0,
+            neckCm = 32.0,
+            hipCm = 96.0,
+            latestWeightKg = 60.0
+        )
+        assertNotNull(female)
+        assertTrue(female.percentage in 18.0..27.0)
+        assertTrue(female.usedHipMeasurement)
+
+        // Sem pescoço ou cintura <= pescoço -> null seguro
+        assertNull(HealthMetricsCalculator.calculateUsNavyBodyFat(Sex.MALE, 178.0, 84.0, null, null))
+        assertNull(HealthMetricsCalculator.calculateUsNavyBodyFat(Sex.MALE, 178.0, 35.0, 38.0, null))
+        assertNull(HealthMetricsCalculator.calculateUsNavyBodyFat(Sex.FEMALE, 165.0, 70.0, 32.0, null))
+    }
+
+    @Test
+    fun calculaRelacaoCinturaAlturaEResumoMensal() {
+        val healthy = HealthMetricsCalculator.calculateWaistToHeightRatio(80.0, 175.0)
+        assertNotNull(healthy)
+        assertEquals(WaistHeightCategory.HEALTHY, healthy.category)
+
+        val attention = HealthMetricsCalculator.calculateWaistToHeightRatio(92.0, 175.0)
+        assertEquals(WaistHeightCategory.ATTENTION, attention?.category)
+
+        val dayMs = 24L * 60L * 60L * 1000L
+        val now = 200L * dayMs
+        val weights = listOf(
+            WeightEntry(id = 1, weightKg = 74.0, recordedAtEpochMillis = now - 2 * dayMs),
+            WeightEntry(id = 2, weightKg = 76.0, recordedAtEpochMillis = now - 20 * dayMs),
+            WeightEntry(id = 3, weightKg = 80.0, recordedAtEpochMillis = now - 45 * dayMs)
+        )
+        val measurements = listOf(
+            MeasurementEntry(id = 1, recordedAtEpochMillis = now - 2 * dayMs, waistCm = 80.0),
+            MeasurementEntry(id = 2, recordedAtEpochMillis = now - 25 * dayMs, waistCm = 83.0)
+        )
+
+        val summary = HealthMetricsCalculator.calculateMonthlySummary(weights, measurements, now)
+        assertEquals(2, summary.weightCount)
+        assertEquals(75.0, summary.averageWeightKg!!, 0.001)
+        assertEquals(74.0, summary.minWeightKg!!, 0.001)
+        assertEquals(76.0, summary.maxWeightKg!!, 0.001)
+        assertEquals(-2.0, summary.weightChangeKg!!, 0.001)
+        assertEquals(80.0, summary.previous30dAverageKg!!, 0.001)
+        assertEquals(-3.0, summary.waistChangeCm!!, 0.001)
+        assertEquals(3, summary.activeDaysCount)
     }
 }

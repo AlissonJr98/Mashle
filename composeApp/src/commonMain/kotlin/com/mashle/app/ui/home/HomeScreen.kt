@@ -27,7 +27,9 @@ import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -48,11 +50,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.util.BodyFatResult
 import com.mashle.app.domain.util.BodyMeasurementType
 import com.mashle.app.domain.util.ChartPeriod
 import com.mashle.app.domain.util.DateTimeUtils
 import com.mashle.app.domain.util.GoalProgressResult
+import com.mashle.app.domain.util.MonthlySummary
 import com.mashle.app.domain.util.UnitConverter
+import com.mashle.app.domain.util.WaistHeightResult
 import com.mashle.app.ui.components.MashleAnimatedProgressBar
 import com.mashle.app.ui.components.MashleCard
 import com.mashle.app.ui.components.MashleFadeInItem
@@ -256,8 +261,32 @@ fun HomeScreen(
             }
         }
 
+        // Cartão de Composição Corporal (% Gordura US Navy + Relação Cintura-Altura)
+        if (state.bodyFatResult != null || state.waistHeightResult != null || state.bodyFatMissingHint != null) {
+            MashleFadeInItem(index = 6) {
+                BodyCompositionCard(
+                    bodyFat = state.bodyFatResult,
+                    waistHeight = state.waistHeightResult,
+                    missingHint = state.bodyFatMissingHint,
+                    weightUnit = state.weightUnit,
+                    onAddMeasurementClick = onAddMeasurementClick
+                )
+            }
+        }
+
+        // Cartão "Seu mês no Mashle" (Resumo automático dos últimos 30 dias)
+        state.monthlySummary?.takeIf { it.activeDaysCount > 0 }?.let { summary ->
+            MashleFadeInItem(index = 7) {
+                MonthlySummaryCard(
+                    summary = summary,
+                    weightUnit = state.weightUnit,
+                    lengthUnit = state.lengthUnit
+                )
+            }
+        }
+
         // Cartão das últimas medidas corporais
-        MashleFadeInItem(index = 6) {
+        MashleFadeInItem(index = 8) {
             LatestMeasurementCard(
                 entry = state.latestMeasurement,
                 lengthUnit = state.lengthUnit
@@ -265,6 +294,293 @@ fun HomeScreen(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun BodyCompositionCard(
+    bodyFat: BodyFatResult?,
+    waistHeight: WaistHeightResult?,
+    missingHint: String?,
+    weightUnit: WeightUnit,
+    onAddMeasurementClick: () -> Unit
+) {
+    MashleCard {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MashleIconBadge(icon = Icons.Filled.HealthAndSafety)
+            Column {
+                Text(
+                    text = "Composição corporal",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = "Estimativa US Navy & relação cintura-altura",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (bodyFat != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "% Gordura (est.)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${UnitConverter.formatDecimal(bodyFat.percentage, 1)}%",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = bodyFat.category.labelPtBr,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                if (bodyFat.leanMassKg != null && bodyFat.fatMassKg != null) {
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Massa magra est.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = UnitConverter.formatWeight(bodyFat.leanMassKg, weightUnit),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Massa gorda est.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = UnitConverter.formatWeight(bodyFat.fatMassKg, weightUnit),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        waistHeight?.let { rca ->
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Relação Cintura-Altura (RCA)",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Text(
+                            text = "Referência saudável: 0,40 a 0,49",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = UnitConverter.formatDecimal(rca.ratio, 2),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = rca.category.labelPtBr,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        if (missingHint != null) {
+            Text(
+                text = missingHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            MashleSecondaryButton(
+                text = "Completar medidas",
+                icon = Icons.Filled.Straighten,
+                onClick = onAddMeasurementClick,
+                height = 44.dp,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun MonthlySummaryCard(
+    summary: MonthlySummary,
+    weightUnit: WeightUnit,
+    lengthUnit: LengthUnit
+) {
+    MashleCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MashleIconBadge(
+                    icon = Icons.Filled.CalendarMonth,
+                    tint = MaterialTheme.colorScheme.tertiary
+                )
+                Column {
+                    Text(
+                        text = "Seu mês no Mashle",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = "Resumo automático dos últimos 30 dias",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    text = "${summary.activeDaysCount} dia(s)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        if (summary.averageWeightKg != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SummaryStatTile(
+                    label = "Média 30d",
+                    value = UnitConverter.formatWeight(summary.averageWeightKg, weightUnit),
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryStatTile(
+                    label = "Menor peso",
+                    value = summary.minWeightKg?.let { UnitConverter.formatWeight(it, weightUnit) } ?: "-",
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryStatTile(
+                    label = "Maior peso",
+                    value = summary.maxWeightKg?.let { UnitConverter.formatWeight(it, weightUnit) } ?: "-",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        val footerBits = buildList {
+            summary.weightChangeKg?.let { delta ->
+                val sign = if (delta > 0.01) "+" else if (delta < -0.01) "-" else ""
+                val fmt = UnitConverter.formatWeight(abs(delta), weightUnit)
+                add("Peso 30d: $sign$fmt")
+            }
+            if (summary.averageWeightKg != null && summary.previous30dAverageKg != null) {
+                val diff = summary.averageWeightKg - summary.previous30dAverageKg
+                val sign = if (diff > 0.01) "+" else if (diff < -0.01) "-" else ""
+                val fmt = UnitConverter.formatWeight(abs(diff), weightUnit)
+                add("vs. mês anterior: $sign$fmt")
+            }
+            summary.waistChangeCm?.let { wDelta ->
+                val sign = if (wDelta > 0.05) "+" else if (wDelta < -0.05) "-" else ""
+                val fmt = UnitConverter.formatLength(abs(wDelta), lengthUnit)
+                add("Cintura 30d: $sign$fmt")
+            }
+        }
+
+        if (footerBits.isNotEmpty()) {
+            Text(
+                text = footerBits.joinToString("  •  "),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryStatTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 

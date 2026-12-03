@@ -1,8 +1,10 @@
 package com.mashle.app.domain.util
 
 import com.mashle.app.domain.model.MeasurementEntry
+import com.mashle.app.domain.model.Sex
 import com.mashle.app.domain.model.WeightEntry
 import kotlin.math.abs
+import kotlin.math.log10
 
 /**
  * Classificações oficiais de IMC (Organização Mundial da Saúde).
@@ -19,6 +21,54 @@ enum class BmiCategory(val labelPtBr: String) {
 data class BmiResult(
     val value: Double,
     val category: BmiCategory
+)
+
+/**
+ * Classificação estimada de % de gordura corporal (referência ACE / US Navy).
+ */
+enum class BodyFatCategory(val labelPtBr: String) {
+    ESSENTIAL("Essencial"),
+    ATHLETIC("Atlético"),
+    FITNESS("Fitness"),
+    ACCEPTABLE("Aceitável"),
+    HIGH("Elevado")
+}
+
+data class BodyFatResult(
+    val percentage: Double,
+    val category: BodyFatCategory,
+    val leanMassKg: Double?,
+    val fatMassKg: Double?,
+    val usedHipMeasurement: Boolean
+)
+
+/**
+ * Classificação da Relação Cintura-Altura (RCA = cintura / altura).
+ */
+enum class WaistHeightCategory(val labelPtBr: String) {
+    UNDER("Abaixo do ideal"),
+    HEALTHY("Saudável"),
+    ATTENTION("Atenção"),
+    HIGH_RISK("Risco elevado")
+}
+
+data class WaistHeightResult(
+    val ratio: Double,
+    val category: WaistHeightCategory
+)
+
+/**
+ * Resumo automático dos últimos 30 dias ("Seu mês no Mashle").
+ */
+data class MonthlySummary(
+    val weightCount: Int,
+    val averageWeightKg: Double?,
+    val minWeightKg: Double?,
+    val maxWeightKg: Double?,
+    val weightChangeKg: Double?,
+    val previous30dAverageKg: Double?,
+    val activeDaysCount: Int,
+    val waistChangeCm: Double?
 )
 
 /**
@@ -77,8 +127,8 @@ data class ChartDataPoint(
 )
 
 /**
- * Regras puras de negócio para IMC, progresso até a meta, filtragem de gráficos
- * e tendência por média móvel.
+ * Regras puras de negócio para IMC, progresso até a meta, composição corporal (US Navy),
+ * relação cintura-altura, resumo mensal, filtragem de gráficos e tendência por média móvel.
  */
 object HealthMetricsCalculator {
 
@@ -87,7 +137,6 @@ object HealthMetricsCalculator {
 
     /**
      * Calcula o IMC = peso (kg) / altura (m)^2.
-     * Retorna null se peso ou altura forem inválidos (<= 0 ou não finitos).
      */
     fun calculateBmi(weightKg: Double, heightCm: Double): BmiResult? {
         if (!weightKg.isFinite() || !heightCm.isFinite() || weightKg <= 0.0 || heightCm <= 0.0) {
@@ -109,8 +158,149 @@ object HealthMetricsCalculator {
     }
 
     /**
+     * Estima o percentual de gordura corporal pela fórmula da Marinha Americana (US Navy)
+     * utilizando medidas em centímetros (altura, cintura, pescoço e quadril para sexo feminino).
+     */
+    fun calculateUsNavyBodyFat(
+        sex: Sex,
+        heightCm: Double,
+        waistCm: Double?,
+        neckCm: Double?,
+        hipCm: Double?,
+        latestWeightKg: Double? = null
+    ): BodyFatResult? {
+        if (!heightCm.isFinite() || heightCm <= 50.0) return null
+        if (waistCm == null || neckCm == null || !waistCm.isFinite() || !neckCm.isFinite()) return null
+        if (waistCm <= 0.0 || neckCm <= 0.0) return null
+
+        val useFemaleFormula = sex == Sex.FEMALE || (sex == Sex.OTHER && hipCm != null && hipCm > 0.0)
+        val rawPercent = if (useFemaleFormula) {
+            val hip = hipCm ?: return null
+            if (!hip.isFinite() || hip <= 0.0) return null
+            val diff = waistCm + hip - neckCm
+            if (diff <= 1.0) return null
+            val denom = 1.29579 - 0.35004 * log10(diff) + 0.22100 * log10(heightCm)
+            if (denom <= 0.0) return null
+            (495.0 / denom) - 450.0
+        } else {
+            val diff = waistCm - neckCm
+            if (diff <= 1.0) return null
+            val denom = 1.0324 - 0.19077 * log10(diff) + 0.15456 * log10(heightCm)
+            if (denom <= 0.0) return null
+            (495.0 / denom) - 450.0
+        }
+
+        if (!rawPercent.isFinite() || rawPercent < 2.0 || rawPercent > 65.0) return null
+
+        val category = if (useFemaleFormula) {
+            when {
+                rawPercent < 14.0 -> BodyFatCategory.ESSENTIAL
+                rawPercent < 21.0 -> BodyFatCategory.ATHLETIC
+                rawPercent < 25.0 -> BodyFatCategory.FITNESS
+                rawPercent < 32.0 -> BodyFatCategory.ACCEPTABLE
+                else -> BodyFatCategory.HIGH
+            }
+        } else {
+            when {
+                rawPercent < 6.0 -> BodyFatCategory.ESSENTIAL
+                rawPercent < 14.0 -> BodyFatCategory.ATHLETIC
+                rawPercent < 18.0 -> BodyFatCategory.FITNESS
+                rawPercent < 25.0 -> BodyFatCategory.ACCEPTABLE
+                else -> BodyFatCategory.HIGH
+            }
+        }
+
+        val fatMassKg = latestWeightKg?.takeIf { it.isFinite() && it > 0.0 }?.let { it * (rawPercent / 100.0) }
+        val leanMassKg = latestWeightKg?.takeIf { it.isFinite() && it > 0.0 }?.let { it - (fatMassKg ?: 0.0) }
+
+        return BodyFatResult(
+            percentage = rawPercent,
+            category = category,
+            leanMassKg = leanMassKg,
+            fatMassKg = fatMassKg,
+            usedHipMeasurement = useFemaleFormula
+        )
+    }
+
+    /**
+     * Calcula a Relação Cintura-Altura (RCA = cintura / altura).
+     * Valores entre 0,40 e 0,49 indicam faixa saudável segundo diretrizes clínicas.
+     */
+    fun calculateWaistToHeightRatio(waistCm: Double?, heightCm: Double): WaistHeightResult? {
+        if (waistCm == null || !waistCm.isFinite() || !heightCm.isFinite() || waistCm <= 0.0 || heightCm <= 0.0) {
+            return null
+        }
+        val ratio = waistCm / heightCm
+        if (!ratio.isFinite()) return null
+
+        val category = when {
+            ratio < 0.40 -> WaistHeightCategory.UNDER
+            ratio < 0.50 -> WaistHeightCategory.HEALTHY
+            ratio < 0.55 -> WaistHeightCategory.ATTENTION
+            else -> WaistHeightCategory.HIGH_RISK
+        }
+        return WaistHeightResult(ratio = ratio, category = category)
+    }
+
+    /**
+     * Calcula o resumo automático dos últimos 30 dias ("Seu mês no Mashle"),
+     * comparando com os 30 dias anteriores quando houver histórico.
+     */
+    fun calculateMonthlySummary(
+        weights: List<WeightEntry>,
+        measurements: List<MeasurementEntry>,
+        nowEpochMillis: Long = DateTimeUtils.nowEpochMillis()
+    ): MonthlySummary {
+        val cutoff30 = nowEpochMillis - (30L * MILLIS_PER_DAY)
+        val cutoff60 = nowEpochMillis - (60L * MILLIS_PER_DAY)
+
+        val last30Weights = weights
+            .filter { it.recordedAtEpochMillis >= cutoff30 }
+            .sortedBy { it.recordedAtEpochMillis }
+
+        val prev30Weights = weights
+            .filter { it.recordedAtEpochMillis in cutoff60 until cutoff30 }
+
+        val last30Measurements = measurements
+            .filter { it.recordedAtEpochMillis >= cutoff30 }
+            .sortedBy { it.recordedAtEpochMillis }
+
+        val avgWeight = last30Weights.takeIf { it.isNotEmpty() }?.map { it.weightKg }?.average()
+        val prevAvgWeight = prev30Weights.takeIf { it.isNotEmpty() }?.map { it.weightKg }?.average()
+        val minWeight = last30Weights.minOfOrNull { it.weightKg }
+        val maxWeight = last30Weights.maxOfOrNull { it.weightKg }
+        val weightChange = if (last30Weights.size >= 2) {
+            last30Weights.last().weightKg - last30Weights.first().weightKg
+        } else {
+            null
+        }
+
+        val activeDays = buildSet {
+            last30Weights.forEach { add(it.recordedAtEpochMillis / MILLIS_PER_DAY) }
+            last30Measurements.forEach { add(it.recordedAtEpochMillis / MILLIS_PER_DAY) }
+        }.size
+
+        val waistValues = last30Measurements.mapNotNull { it.waistCm }
+        val waistChange = if (waistValues.size >= 2) {
+            waistValues.last() - waistValues.first()
+        } else {
+            null
+        }
+
+        return MonthlySummary(
+            weightCount = last30Weights.size,
+            averageWeightKg = avgWeight,
+            minWeightKg = minWeight,
+            maxWeightKg = maxWeight,
+            weightChangeKg = weightChange,
+            previous30dAverageKg = prevAvgWeight,
+            activeDaysCount = activeDays,
+            waistChangeCm = waistChange
+        )
+    }
+
+    /**
      * Calcula o progresso percentual (0.0 a 1.0) entre o primeiro peso registrado e a meta.
-     * Funciona tanto para quem quer perder peso quanto para quem quer ganhar peso.
      */
     fun calculateGoalProgress(
         startWeightKg: Double,
@@ -151,7 +341,7 @@ object HealthMetricsCalculator {
 
     /**
      * Filtra os registros de peso pelo período selecionado e devolve ordenados
-     * do mais antigo para o mais recente (da esquerda para a direita no gráfico).
+     * do mais antigo para o mais recente.
      */
     fun filterWeightsForChart(
         entries: List<WeightEntry>,
@@ -168,9 +358,7 @@ object HealthMetricsCalculator {
     }
 
     /**
-     * Calcula a média móvel em janela deslizante de [windowDays] dias (padrão: 7 dias)
-     * sobre todos os registros ordenados cronologicamente, suavizando oscilações diárias.
-     * Retorna mapa `entryId -> média em kg`.
+     * Calcula a média móvel em janela deslizante de [windowDays] dias (padrão: 7 dias).
      */
     fun calculateMovingAverageTrend(
         allEntries: List<WeightEntry>,
@@ -198,8 +386,7 @@ object HealthMetricsCalculator {
     }
 
     /**
-     * Monta a série completa de pontos de peso para o período selecionado,
-     * já enriquecida com a média móvel de 7 dias calculada sobre o histórico completo.
+     * Monta a série completa de pontos de peso para o período selecionado.
      */
     fun buildWeightChartPoints(
         allEntries: List<WeightEntry>,
@@ -219,7 +406,7 @@ object HealthMetricsCalculator {
     }
 
     /**
-     * Monta a série de pontos de uma medida corporal específica (em cm) para o período escolhido.
+     * Monta a série de pontos de uma medida corporal específica (em cm).
      */
     fun buildMeasurementChartPoints(
         allMeasurements: List<MeasurementEntry>,

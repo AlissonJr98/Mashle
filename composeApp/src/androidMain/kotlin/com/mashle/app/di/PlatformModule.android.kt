@@ -7,10 +7,12 @@ import com.mashle.app.data.repository.FirebaseAuthRepository
 import com.mashle.app.data.repository.FirestoreCloudSyncRepository
 import com.mashle.app.data.repository.FirestoreFriendsRepository
 import com.mashle.app.data.repository.FirestoreSocialProfileRepository
+import com.mashle.app.domain.export.ReportExporter
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.FriendsRepository
 import com.mashle.app.domain.repository.SocialProfileRepository
+import com.mashle.app.export.AndroidReportExporter
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import org.koin.core.module.Module
@@ -63,5 +65,9 @@ actual fun platformModule(): Module = module {
             socialProfileRepository = get(),
             friendsRepository = get()
         )
+    }
+
+    single<ReportExporter> {
+        AndroidReportExporter(context = get())
     }
 }

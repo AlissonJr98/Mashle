@@ -2,6 +2,8 @@ package com.mashle.app.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mashle.app.domain.export.ExportResult
+import com.mashle.app.domain.export.ReportExporter
 import com.mashle.app.domain.model.AppPreferences
 import com.mashle.app.domain.model.AuthResult
 import com.mashle.app.domain.model.AuthUser
@@ -17,8 +19,10 @@ import com.mashle.app.domain.repository.SyncStatus
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
 import com.mashle.app.domain.util.InputValidator
+import com.mashle.app.domain.util.ReportFormatter
 import com.mashle.app.domain.util.UnitConverter
 import com.mashle.app.domain.util.ValidationResult
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +54,7 @@ data class SettingsUiState(
     val deleteAccountStep: ResetConfirmationStep = ResetConfirmationStep.NONE,
     val isDeletingAccount: Boolean = false,
     val accountDeleted: Boolean = false,
+    val isExporting: Boolean = false,
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -67,6 +72,7 @@ private data class SettingsDialogState(
     val deleteAccountStep: ResetConfirmationStep = ResetConfirmationStep.NONE,
     val isDeletingAccount: Boolean = false,
     val accountDeleted: Boolean = false,
+    val isExporting: Boolean = false,
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -77,7 +83,8 @@ private data class SettingsDialogState(
  * - Alteração de unidades (kg/lb e cm/in) com atualização imediata em todo o app.
  * - Alteração de tema (Sistema, Claro e Escuro).
  * - Edição da meta de peso com validação.
- * - Exclusão total dos dados com dupla confirmação.
+ * - Exportação local de relatório em CSV e PDF.
+ * - Exclusão total dos dados e exclusão permanente da conta.
  */
 class SettingsViewModel(
     private val authRepository: AuthRepository,
@@ -85,7 +92,8 @@ class SettingsViewModel(
     private val preferencesRepository: PreferencesRepository,
     private val userProfileRepository: UserProfileRepository,
     private val weightRepository: WeightRepository,
-    private val measurementRepository: MeasurementRepository
+    private val measurementRepository: MeasurementRepository,
+    private val reportExporter: ReportExporter
 ) : ViewModel() {
 
     private val dialogState = MutableStateFlow(SettingsDialogState())
@@ -114,6 +122,7 @@ class SettingsViewModel(
             deleteAccountStep = dialog.deleteAccountStep,
             isDeletingAccount = dialog.isDeletingAccount,
             accountDeleted = dialog.accountDeleted,
+            isExporting = dialog.isExporting,
             statusMessage = dialog.statusMessage,
             errorMessage = dialog.errorMessage
         )
@@ -181,6 +190,68 @@ class SettingsViewModel(
     fun onSyncNowClick() {
         viewModelScope.launch {
             cloudSyncRepository.syncAll()
+        }
+    }
+
+    fun onExportCsvClick() {
+        if (dialogState.value.isExporting) return
+        viewModelScope.launch {
+            dialogState.update { it.copy(isExporting = true, statusMessage = null, errorMessage = null) }
+            val profile = userProfileRepository.getProfile()
+            val weights = weightRepository.observeAll().first()
+            val measurements = measurementRepository.observeAll().first()
+            val prefs = preferencesRepository.getPreferences()
+
+            if (weights.isEmpty() && measurements.isEmpty()) {
+                dialogState.update {
+                    it.copy(
+                        isExporting = false,
+                        errorMessage = "Registre pelo menos um peso ou medida antes de exportar o relatório."
+                    )
+                }
+                return@launch
+            }
+
+            val csv = ReportFormatter.buildCsv(profile, weights, measurements, prefs)
+            when (val result = reportExporter.exportCsv(csv, "mashle_relatorio.csv")) {
+                is ExportResult.Success -> dialogState.update {
+                    it.copy(isExporting = false, statusMessage = result.message)
+                }
+                is ExportResult.Error -> dialogState.update {
+                    it.copy(isExporting = false, errorMessage = result.message)
+                }
+            }
+        }
+    }
+
+    fun onExportPdfClick() {
+        if (dialogState.value.isExporting) return
+        viewModelScope.launch {
+            dialogState.update { it.copy(isExporting = true, statusMessage = null, errorMessage = null) }
+            val profile = userProfileRepository.getProfile()
+            val weights = weightRepository.observeAll().first()
+            val measurements = measurementRepository.observeAll().first()
+            val prefs = preferencesRepository.getPreferences()
+
+            if (weights.isEmpty() && measurements.isEmpty()) {
+                dialogState.update {
+                    it.copy(
+                        isExporting = false,
+                        errorMessage = "Registre pelo menos um peso ou medida antes de exportar o relatório."
+                    )
+                }
+                return@launch
+            }
+
+            val pdfData = ReportFormatter.buildPdfReportData(profile, weights, measurements, prefs)
+            when (val result = reportExporter.exportPdf(pdfData, "mashle_relatorio.pdf")) {
+                is ExportResult.Success -> dialogState.update {
+                    it.copy(isExporting = false, statusMessage = result.message)
+                }
+                is ExportResult.Error -> dialogState.update {
+                    it.copy(isExporting = false, errorMessage = result.message)
+                }
+            }
         }
     }
 

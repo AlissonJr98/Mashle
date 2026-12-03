@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.MeasurementEntry
+import com.mashle.app.domain.model.Sex
 import com.mashle.app.domain.model.WeightEntry
 import com.mashle.app.domain.model.WeightUnit
 import com.mashle.app.domain.repository.MeasurementRepository
@@ -11,11 +12,14 @@ import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
 import com.mashle.app.domain.util.BmiResult
+import com.mashle.app.domain.util.BodyFatResult
 import com.mashle.app.domain.util.BodyMeasurementType
 import com.mashle.app.domain.util.ChartDataPoint
 import com.mashle.app.domain.util.ChartPeriod
 import com.mashle.app.domain.util.GoalProgressResult
 import com.mashle.app.domain.util.HealthMetricsCalculator
+import com.mashle.app.domain.util.MonthlySummary
+import com.mashle.app.domain.util.WaistHeightResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +40,10 @@ data class HomeUiState(
     val deltaFromPreviousKg: Double? = null,
     val targetWeightKg: Double? = null,
     val bmiResult: BmiResult? = null,
+    val bodyFatResult: BodyFatResult? = null,
+    val waistHeightResult: WaistHeightResult? = null,
+    val bodyFatMissingHint: String? = null,
+    val monthlySummary: MonthlySummary? = null,
     val goalProgress: GoalProgressResult? = null,
     val selectedPeriod: ChartPeriod = ChartPeriod.DAYS_30,
     val showMovingAverage: Boolean = true,
@@ -50,8 +58,8 @@ data class HomeUiState(
 
 /**
  * ViewModel da tela inicial (Dashboard) do Mashle:
- * - Peso atual, IMC, progresso até a meta e tendência (média móvel de 7 dias).
- * - Gráfico interativo de peso + gráfico interativo de medidas corporais.
+ * - Peso atual, IMC, composição corporal (US Navy + RCA), resumo mensal e meta.
+ * - Gráfico interativo de peso (+ média 7 dias) e gráfico interativo de medidas.
  */
 class HomeViewModel(
     userProfileRepository: UserProfileRepository,
@@ -72,6 +80,7 @@ class HomeViewModel(
         val latestWeight = weightsDesc.firstOrNull()
         val previousWeight = weightsDesc.getOrNull(1)
         val oldestWeight = weightsDesc.lastOrNull()
+        val latestMeasurement = measurementsDesc.firstOrNull()
 
         val deltaKg = if (latestWeight != null && previousWeight != null) {
             latestWeight.weightKg - previousWeight.weightKg
@@ -84,6 +93,54 @@ class HomeViewModel(
                 weightKg = latestWeight.weightKg,
                 heightCm = profile.heightCm
             )
+        } else {
+            null
+        }
+
+        // Busca os valores mais recentes de cintura, pescoço e quadril (mesmo se lançados em dias diferentes)
+        val latestWaist = measurementsDesc.firstNotNullOfOrNull { it.waistCm }
+        val latestNeck = measurementsDesc.firstNotNullOfOrNull { it.neckCm }
+        val latestHip = measurementsDesc.firstNotNullOfOrNull { it.hipCm }
+
+        val bodyFat = if (profile != null) {
+            HealthMetricsCalculator.calculateUsNavyBodyFat(
+                sex = profile.sex,
+                heightCm = profile.heightCm,
+                waistCm = latestWaist,
+                neckCm = latestNeck,
+                hipCm = latestHip,
+                latestWeightKg = latestWeight?.weightKg
+            )
+        } else {
+            null
+        }
+
+        val waistHeight = if (profile != null) {
+            HealthMetricsCalculator.calculateWaistToHeightRatio(
+                waistCm = latestWaist,
+                heightCm = profile.heightCm
+            )
+        } else {
+            null
+        }
+
+        val bodyFatHint = if (profile != null && bodyFat == null) {
+            val missing = buildList {
+                if (latestWaist == null) add("Cintura")
+                if (latestNeck == null) add("Pescoço")
+                if (profile.sex == Sex.FEMALE && latestHip == null) add("Quadril")
+            }
+            if (missing.isNotEmpty()) {
+                "Registre ${missing.joinToString(", ")} em Medidas para estimar seu % de gordura (US Navy)."
+            } else {
+                null
+            }
+        } else {
+            null
+        }
+
+        val monthlySummary = if (weightsDesc.isNotEmpty() || measurementsDesc.isNotEmpty()) {
+            HealthMetricsCalculator.calculateMonthlySummary(weightsDesc, measurementsDesc)
         } else {
             null
         }
@@ -130,12 +187,16 @@ class HomeViewModel(
             deltaFromPreviousKg = deltaKg,
             targetWeightKg = profile?.targetWeightKg,
             bmiResult = bmi,
+            bodyFatResult = bodyFat,
+            waistHeightResult = waistHeight,
+            bodyFatMissingHint = bodyFatHint,
+            monthlySummary = monthlySummary,
             goalProgress = goalProgress,
             selectedPeriod = filters.period,
             showMovingAverage = filters.showMovingAverage,
             weightChartPoints = weightChartPoints,
             latestTrendKg = weightChartPoints.lastOrNull()?.trendValue,
-            latestMeasurement = measurementsDesc.firstOrNull(),
+            latestMeasurement = latestMeasurement,
             selectedMeasurementType = activeMeasurementType,
             availableMeasurementTypes = availableMeasurementTypes,
             measurementChartPoints = measurementChartPoints,

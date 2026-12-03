@@ -76,7 +76,7 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 
 ### Evolução v3.0 — Gráficos Interativos, Inteligência Corporal, Engajamento e Widget
 - [x] **Etapa 17:** Gráfico interativo com toque/arraste (tooltip), linha de tendência (média móvel 7 dias) e gráfico de evolução de medidas corporais
-- [ ] **Etapa 18:** Estimativa de % de gordura corporal (US Navy), resumo mensal e exportação de relatório CSV/PDF
+- [x] **Etapa 18:** Estimativa de % de gordura corporal (US Navy), resumo mensal e exportação de relatório CSV/PDF
 - [ ] **Etapa 19:** Animação de confete e haptics, badges de convites/reações e lembretes locais configuráveis
 - [ ] **Etapa 20:** Cartão compartilhável de conquistas (WhatsApp/Stories) e ranking de constância entre amigos
 - [ ] **Etapa 21:** Widget Android na tela inicial + preparação para Google Play Store (Política de Privacidade e `.aab`)

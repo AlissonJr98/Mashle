@@ -18,13 +18,16 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PersonOff
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -62,6 +65,7 @@ import com.mashle.app.ui.components.MashleFadeInItem
 import com.mashle.app.ui.components.MashleFeedbackBanner
 import com.mashle.app.ui.components.MashleHeroCard
 import com.mashle.app.ui.components.MashleIconBadge
+import com.mashle.app.ui.components.MashlePrimaryButton
 import com.mashle.app.ui.components.MashleSecondaryButton
 import com.mashle.app.ui.theme.MashleNeonMint
 import org.koin.compose.viewmodel.koinViewModel
@@ -460,8 +464,56 @@ fun SettingsScreen(
             }
         }
 
-        // 5. Zona de perigo: Apagar dados OU Excluir conta permanentemente (LGPD / Google Play)
+        // 5. Relatórios e exportação (100% local: CSV e PDF)
         MashleFadeInItem(index = 5) {
+            MashleCard {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MashleIconBadge(
+                        icon = Icons.Filled.Description,
+                        tint = MaterialTheme.colorScheme.tertiary
+                    )
+                    Column {
+                        Text(
+                            text = "Relatórios e exportação",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "Gere um relatório local em PDF (nutricionista/médico) ou planilha CSV.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    MashlePrimaryButton(
+                        text = "Exportar PDF",
+                        icon = Icons.Filled.PictureAsPdf,
+                        isLoading = state.isExporting,
+                        onClick = viewModel::onExportPdfClick,
+                        height = 46.dp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MashleSecondaryButton(
+                        text = "Planilha CSV",
+                        icon = Icons.Filled.TableChart,
+                        enabled = !state.isExporting,
+                        onClick = viewModel::onExportCsvClick,
+                        height = 46.dp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // 6. Zona de perigo: Apagar dados OU Excluir conta permanentemente (LGPD / Google Play)
+        MashleFadeInItem(index = 6) {
             MashleCard(
                 containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
                 borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
