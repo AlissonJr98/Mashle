@@ -23,6 +23,8 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -47,6 +49,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.mashle.app.domain.reminder.GrantedNotificationPermissionController
+import com.mashle.app.domain.reminder.NotificationPermissionController
 import com.mashle.app.domain.security.BiometricAuthController
 import com.mashle.app.domain.security.GoogleSignInController
 import com.mashle.app.domain.security.UnavailableBiometricAuthController
@@ -108,8 +112,10 @@ private val bottomNavItems = listOf(
 fun MashleNavHost(
     startDestination: MashleRoute = MashleRoute.Auth,
     onboardingCompleted: Boolean = false,
+    pendingFriendRequestsCount: Int = 0,
     biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController,
-    googleSignInController: GoogleSignInController = UnavailableGoogleSignInController
+    googleSignInController: GoogleSignInController = UnavailableGoogleSignInController,
+    notificationPermissionController: NotificationPermissionController = GrantedNotificationPermissionController
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -163,14 +169,30 @@ fun MashleNavHost(
                                     }
                                 },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                                        contentDescription = item.label,
-                                        modifier = Modifier.graphicsLayer {
-                                            scaleX = iconScale
-                                            scaleY = iconScale
+                                    val showFriendsBadge = item.route == MashleRoute.Friends && pendingFriendRequestsCount > 0
+                                    BadgedBox(
+                                        badge = {
+                                            if (showFriendsBadge) {
+                                                Badge(
+                                                    containerColor = MaterialTheme.colorScheme.error,
+                                                    contentColor = MaterialTheme.colorScheme.onError
+                                                ) {
+                                                    Text(
+                                                        text = if (pendingFriendRequestsCount > 9) "9+" else pendingFriendRequestsCount.toString()
+                                                    )
+                                                }
+                                            }
                                         }
-                                    )
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                                            contentDescription = item.label,
+                                            modifier = Modifier.graphicsLayer {
+                                                scaleX = iconScale
+                                                scaleY = iconScale
+                                            }
+                                        )
+                                    }
                                 },
                                 label = {
                                     Text(
@@ -290,6 +312,7 @@ fun MashleNavHost(
             composable<MashleRoute.Settings> {
                 SettingsScreen(
                     biometricAuthController = biometricAuthController,
+                    notificationPermissionController = notificationPermissionController,
                     onSignedOut = {
                         navController.navigate(MashleRoute.Auth) {
                             popUpTo(0) { inclusive = true }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mashle.app.domain.model.AchievementId
 import com.mashle.app.domain.model.AchievementStatus
 import com.mashle.app.domain.model.SocialPrivacySettings
 import com.mashle.app.ui.components.MashleCard
@@ -278,8 +280,78 @@ fun ProfileScreen(
             }
         }
 
-        // 2. Controles de privacidade
-        MashleFadeInItem(index = 2) {
+        // 2. Reações recebidas dos amigos (👏 🔥 💪)
+        if (state.receivedCheers.isNotEmpty()) {
+            MashleFadeInItem(index = 2) {
+                MashleCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            MashleIconBadge(
+                                icon = Icons.Filled.Favorite,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Column {
+                                Text(
+                                    text = "Aplausos dos amigos",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = "Quem celebrou suas conquistas recentemente",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = "${state.receivedCheers.size}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    state.receivedCheers.take(8).forEachIndexed { idx, cheer ->
+                        if (idx > 0) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        }
+                        val badgeTitle = AchievementId.entries
+                            .firstOrNull { it.name == cheer.achievementId }
+                            ?.titlePtBr
+                            ?: "sua conquista"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(text = cheer.emoji, fontSize = 22.sp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${cheer.senderName} reagiu a \"$badgeTitle\"",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Controles de privacidade
+        MashleFadeInItem(index = 3) {
             MashleCard {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

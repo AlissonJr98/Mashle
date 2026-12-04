@@ -7,7 +7,7 @@ import com.mashle.app.domain.model.WeightUnit
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Contrato para preferências simples e NÃO SENSÍVEIS do app (tema, unidades, flags).
+ * Contrato para preferências simples e NÃO SENSÍVEIS do app (tema, unidades, lembretes e flags).
  */
 interface PreferencesRepository {
     fun observePreferences(): Flow<AppPreferences>
@@ -17,5 +17,7 @@ interface PreferencesRepository {
     fun setLengthUnit(unit: LengthUnit)
     fun setOnboardingCompleted(completed: Boolean)
     fun setBiometricLockEnabled(enabled: Boolean)
+    fun setReminderConfig(enabled: Boolean, hour: Int, minute: Int, daysOfWeek: Set<Int>)
+    fun markAchievementsSeen(ids: Set<String>)
     fun clearAll()
 }

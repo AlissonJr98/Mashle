@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.mashle.app.App
+import com.mashle.app.android.reminder.AndroidNotificationPermissionController
 import com.mashle.app.android.security.AndroidBiometricAuthController
 import com.mashle.app.android.security.AndroidGoogleSignInController
 import com.mashle.app.android.update.DebugUpdateDialog
@@ -34,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private val cloudSyncRepository: CloudSyncRepository by inject()
     private lateinit var biometricController: AndroidBiometricAuthController
     private lateinit var googleSignInController: AndroidGoogleSignInController
+    private lateinit var notificationPermissionController: AndroidNotificationPermissionController
 
     private var isAppLocked by mutableStateOf(false)
     private var lockErrorMessage by mutableStateOf<String?>(null)
@@ -46,6 +48,7 @@ class MainActivity : AppCompatActivity() {
 
         biometricController = AndroidBiometricAuthController(this)
         googleSignInController = AndroidGoogleSignInController(this)
+        notificationPermissionController = AndroidNotificationPermissionController(this)
         biometricLockEnabled = preferencesRepository.getPreferences().biometricLockEnabled
         applyWindowSecurityFlag(biometricLockEnabled)
 
@@ -69,6 +72,7 @@ class MainActivity : AppCompatActivity() {
             App(
                 biometricAuthController = biometricController,
                 googleSignInController = googleSignInController,
+                notificationPermissionController = notificationPermissionController,
                 isLocked = isAppLocked,
                 lockErrorMessage = lockErrorMessage,
                 onUnlockClick = { triggerBiometricUnlock() },

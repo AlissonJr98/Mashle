@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -81,6 +83,7 @@ fun MashlePrimaryButton(
     height: Dp = 52.dp
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed && enabled && !isLoading) 0.965f else 1f,
@@ -110,7 +113,10 @@ fun MashlePrimaryButton(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled && !isLoading,
-                onClick = onClick
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
             )
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
@@ -164,6 +170,7 @@ fun MashleSecondaryButton(
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed && enabled) 0.965f else 1f,
@@ -195,7 +202,10 @@ fun MashleSecondaryButton(
                     interactionSource = interactionSource,
                     indication = null,
                     enabled = enabled,
-                    onClick = onClick
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onClick()
+                    }
                 )
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center

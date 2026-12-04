@@ -4,12 +4,20 @@ package com.mashle.app.domain.model
  * Preferências simples e NÃO SENSÍVEIS do aplicativo.
  *
  * SEGURANÇA: nunca guardamos nome, peso, medidas ou data de nascimento aqui —
- * esses dados pessoais ficam exclusivamente no banco SQLDelight (que será criptografado na Etapa 9).
+ * esses dados pessoais ficam exclusivamente no banco SQLDelight criptografado (SQLCipher).
  */
 data class AppPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val weightUnit: WeightUnit = WeightUnit.KG,
     val lengthUnit: LengthUnit = LengthUnit.CM,
     val onboardingCompleted: Boolean = false,
-    val biometricLockEnabled: Boolean = false
+    val biometricLockEnabled: Boolean = false,
+    val reminderEnabled: Boolean = false,
+    val reminderHour: Int = 8,
+    val reminderMinute: Int = 0,
+    /** Dias da semana ativos no padrão 1=Dom .. 7=Sáb. */
+    val reminderDaysOfWeek: Set<Int> = setOf(1, 2, 3, 4, 5, 6, 7),
+    /** IDs de conquistas já celebradas (evita repetir o confete para conquistas antigas). */
+    val seenAchievementIds: Set<String> = emptySet(),
+    val seenAchievementsInitialized: Boolean = false
 )

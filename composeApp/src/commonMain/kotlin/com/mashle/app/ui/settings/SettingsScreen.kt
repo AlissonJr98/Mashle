@@ -1,7 +1,10 @@
 package com.mashle.app.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,15 +19,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.TableChart
@@ -34,6 +40,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -54,6 +61,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.reminder.GrantedNotificationPermissionController
+import com.mashle.app.domain.reminder.NotificationPermissionController
+import com.mashle.app.domain.reminder.ReminderScheduleCalculator
 import com.mashle.app.domain.repository.SyncStatus
 import com.mashle.app.domain.security.BiometricAuthController
 import com.mashle.app.domain.security.UnavailableBiometricAuthController
@@ -78,12 +88,14 @@ import org.koin.compose.viewmodel.koinViewModel
  * - Bloqueio por biometria / PIN nativo + SQLCipher
  * - Apagar todos os dados OU excluir conta permanentemente (Auth + Nuvem + Local)
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     onAllDataCleared: () -> Unit,
     onSignedOut: () -> Unit = {},
     onAccountDeleted: () -> Unit = {},
     biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController,
+    notificationPermissionController: NotificationPermissionController = GrantedNotificationPermissionController,
     viewModel: SettingsViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -402,8 +414,163 @@ fun SettingsScreen(
             }
         }
 
-        // 4. Privacidade e segurança (SQLCipher + Biometria/PIN)
+        // 4. Lembretes locais configuráveis (100% offline e gratuito)
         MashleFadeInItem(index = 4) {
+            val prefs = state.preferences
+            val summaryText = if (prefs.reminderEnabled) {
+                ReminderScheduleCalculator.formatSummary(
+                    prefs.reminderHour,
+                    prefs.reminderMinute,
+                    prefs.reminderDaysOfWeek
+                )
+            } else {
+                "Receba um lembrete local no horário escolhido para manter sua sequência."
+            }
+
+            MashleCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MashleIconBadge(icon = Icons.Filled.NotificationsActive)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Lembrete de registro",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = summaryText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Switch(
+                        checked = prefs.reminderEnabled,
+                        onCheckedChange = { targetEnabled ->
+                            if (!targetEnabled) {
+                                viewModel.onReminderToggle(false)
+                            } else if (notificationPermissionController.hasPermission()) {
+                                viewModel.onReminderToggle(true)
+                            } else {
+                                notificationPermissionController.requestPermission { granted ->
+                                    if (granted) {
+                                        viewModel.onReminderToggle(true)
+                                    } else {
+                                        viewModel.onReminderPermissionDenied()
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
+
+                AnimatedVisibility(visible = prefs.reminderEnabled) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                        // Controle fino de horário (-15m / horário / +15m)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Horário",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                IconButton(onClick = { viewModel.onReminderStepMinutes(-15) }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Remove,
+                                        contentDescription = "Diminuir 15 minutos"
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        text = ReminderScheduleCalculator.formatTime(
+                                            prefs.reminderHour,
+                                            prefs.reminderMinute
+                                        ),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                    )
+                                }
+                                IconButton(onClick = { viewModel.onReminderStepMinutes(15) }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Add,
+                                        contentDescription = "Aumentar 15 minutos"
+                                    )
+                                }
+                            }
+                        }
+
+                        // Atalhos rápidos de horário
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(7 to 30, 8 to 0, 12 to 0, 20 to 0).forEach { (h, m) ->
+                                val selected = prefs.reminderHour == h && prefs.reminderMinute == m
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { viewModel.onReminderTimeSelected(h, m) },
+                                    label = { Text(ReminderScheduleCalculator.formatTime(h, m)) },
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                            }
+                        }
+
+                        // Dias da semana
+                        Text(
+                            text = "Dias da semana",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ReminderScheduleCalculator.WEEKDAYS_ORDERED.forEach { (dayInt, label) ->
+                                val selected = dayInt in prefs.reminderDaysOfWeek
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { viewModel.onReminderDayToggle(dayInt) },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Privacidade e segurança (SQLCipher + Biometria/PIN)
+        MashleFadeInItem(index = 5) {
             MashleCard {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

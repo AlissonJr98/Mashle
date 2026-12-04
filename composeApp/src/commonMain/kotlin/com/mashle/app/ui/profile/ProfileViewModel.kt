@@ -2,12 +2,14 @@ package com.mashle.app.ui.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mashle.app.domain.model.AchievementCheer
 import com.mashle.app.domain.model.AchievementSummary
 import com.mashle.app.domain.model.SocialPrivacySettings
 import com.mashle.app.domain.model.SocialProfile
 import com.mashle.app.domain.model.SocialProfileSaveResult
 import com.mashle.app.domain.model.WeightUnit
 import com.mashle.app.domain.repository.AuthRepository
+import com.mashle.app.domain.repository.FriendsRepository
 import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.SocialProfileRepository
@@ -16,10 +18,13 @@ import com.mashle.app.domain.repository.WeightRepository
 import com.mashle.app.domain.util.AchievementEngine
 import com.mashle.app.domain.util.InputValidator
 import com.mashle.app.domain.util.ValidationResult
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,6 +42,7 @@ data class ProfileUiState(
         latestWeightKg = null
     ),
     val weightUnit: WeightUnit = WeightUnit.KG,
+    val receivedCheers: List<AchievementCheer> = emptyList(),
     val showEditDialog: Boolean = false,
     val usernameInput: String = "",
     val displayNameInput: String = "",
@@ -68,16 +74,22 @@ private data class ProfileEditorState(
  * - Controla o que o usuário escolhe compartilhar ou esconder dos amigos.
  * - Calcula e exibe todas as conquistas (badges) e sequência de dias.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ProfileViewModel(
     private val authRepository: AuthRepository,
     private val userProfileRepository: UserProfileRepository,
     private val weightRepository: WeightRepository,
     private val measurementRepository: MeasurementRepository,
     private val preferencesRepository: PreferencesRepository,
-    private val socialProfileRepository: SocialProfileRepository
+    private val socialProfileRepository: SocialProfileRepository,
+    friendsRepository: FriendsRepository
 ) : ViewModel() {
 
     private val editorState = MutableStateFlow(ProfileEditorState())
+
+    private val receivedCheersFlow = authRepository.observeCurrentUser().flatMapLatest { user ->
+        if (user == null) flowOf(emptyList()) else friendsRepository.observeCheersForFriend(user.uid)
+    }
 
     private val metricsFlow = combine(
         userProfileRepository.observeProfile(),
@@ -96,8 +108,9 @@ class ProfileViewModel(
     val uiState: StateFlow<ProfileUiState> = combine(
         metricsFlow,
         socialProfileRepository.observeMySocialProfile(),
+        receivedCheersFlow,
         editorState
-    ) { (privateProfile, summary, weightUnit), socialProfile, editor ->
+    ) { (privateProfile, summary, weightUnit), socialProfile, receivedCheers, editor ->
         val authUser = authRepository.getCurrentUser()
         val resolvedName = socialProfile?.displayName
             ?: privateProfile?.name
@@ -110,6 +123,7 @@ class ProfileViewModel(
             socialProfile = socialProfile,
             achievements = summary,
             weightUnit = weightUnit,
+            receivedCheers = receivedCheers,
             showEditDialog = editor.showEditDialog,
             usernameInput = editor.usernameInput,
             displayNameInput = editor.displayNameInput,

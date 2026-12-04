@@ -3,6 +3,9 @@
 
     <!-- Necessária na v2.0 para autenticação Firebase (E-mail/Google) e sincronização segura -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lembretes locais configuráveis (100% offline) no Android 13+ e reagendamento após reinício -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!--
         SEGURANÇA:
@@ -39,6 +42,15 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/mashle_share_paths" />
         </provider>
+
+        <receiver
+            android:name="com.mashle.app.reminder.MashleReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.mashle.app.action.SHOW_REMINDER" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

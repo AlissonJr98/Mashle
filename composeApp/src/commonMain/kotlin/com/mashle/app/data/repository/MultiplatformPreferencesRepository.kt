@@ -13,8 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Implementação de preferências simples usando multiplatform-settings.
  *
- * SEGURANÇA: armazena somente escolhas de interface e comportamento (tema, unidades e flags).
- * Nenhum dado corporal ou pessoal é salvo aqui.
+ * SEGURANÇA: armazena somente escolhas de interface, lembretes e flags (nenhum dado pessoal).
  */
 class MultiplatformPreferencesRepository(
     private val settings: Settings
@@ -51,6 +50,32 @@ class MultiplatformPreferencesRepository(
         _preferences.value = _preferences.value.copy(biometricLockEnabled = enabled)
     }
 
+    override fun setReminderConfig(enabled: Boolean, hour: Int, minute: Int, daysOfWeek: Set<Int>) {
+        val safeHour = hour.coerceIn(0, 23)
+        val safeMinute = minute.coerceIn(0, 59)
+        val safeDays = daysOfWeek.filter { it in 1..7 }.toSet().ifEmpty { setOf(1, 2, 3, 4, 5, 6, 7) }
+        settings.putBoolean(KEY_REMINDER_ENABLED, enabled)
+        settings.putInt(KEY_REMINDER_HOUR, safeHour)
+        settings.putInt(KEY_REMINDER_MINUTE, safeMinute)
+        settings.putString(KEY_REMINDER_DAYS, safeDays.sorted().joinToString(","))
+        _preferences.value = _preferences.value.copy(
+            reminderEnabled = enabled,
+            reminderHour = safeHour,
+            reminderMinute = safeMinute,
+            reminderDaysOfWeek = safeDays
+        )
+    }
+
+    override fun markAchievementsSeen(ids: Set<String>) {
+        val merged = (_preferences.value.seenAchievementIds + ids).sorted()
+        settings.putString(KEY_SEEN_ACHIEVEMENTS, merged.joinToString(","))
+        settings.putBoolean(KEY_SEEN_ACHIEVEMENTS_INIT, true)
+        _preferences.value = _preferences.value.copy(
+            seenAchievementIds = merged.toSet(),
+            seenAchievementsInitialized = true
+        )
+    }
+
     override fun clearAll() {
         settings.clear()
         _preferences.value = AppPreferences()
@@ -60,13 +85,35 @@ class MultiplatformPreferencesRepository(
         val themeName = settings.getStringOrNull(KEY_THEME_MODE)
         val weightName = settings.getStringOrNull(KEY_WEIGHT_UNIT)
         val lengthName = settings.getStringOrNull(KEY_LENGTH_UNIT)
+        val rawDays = settings.getStringOrNull(KEY_REMINDER_DAYS)
+        val parsedDays = rawDays
+            ?.split(",")
+            ?.mapNotNull { it.trim().toIntOrNull() }
+            ?.filter { it in 1..7 }
+            ?.toSet()
+            ?.takeIf { it.isNotEmpty() }
+            ?: setOf(1, 2, 3, 4, 5, 6, 7)
+
+        val rawSeen = settings.getStringOrNull(KEY_SEEN_ACHIEVEMENTS)
+        val seenIds = rawSeen
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.toSet()
+            ?: emptySet()
 
         return AppPreferences(
             themeMode = ThemeMode.entries.firstOrNull { it.name == themeName } ?: ThemeMode.SYSTEM,
             weightUnit = WeightUnit.entries.firstOrNull { it.name == weightName } ?: WeightUnit.KG,
             lengthUnit = LengthUnit.entries.firstOrNull { it.name == lengthName } ?: LengthUnit.CM,
             onboardingCompleted = settings.getBoolean(KEY_ONBOARDING_COMPLETED, false),
-            biometricLockEnabled = settings.getBoolean(KEY_BIOMETRIC_LOCK_ENABLED, false)
+            biometricLockEnabled = settings.getBoolean(KEY_BIOMETRIC_LOCK_ENABLED, false),
+            reminderEnabled = settings.getBoolean(KEY_REMINDER_ENABLED, false),
+            reminderHour = settings.getInt(KEY_REMINDER_HOUR, 8).coerceIn(0, 23),
+            reminderMinute = settings.getInt(KEY_REMINDER_MINUTE, 0).coerceIn(0, 59),
+            reminderDaysOfWeek = parsedDays,
+            seenAchievementIds = seenIds,
+            seenAchievementsInitialized = settings.getBoolean(KEY_SEEN_ACHIEVEMENTS_INIT, false)
         )
     }
 
@@ -76,5 +123,11 @@ class MultiplatformPreferencesRepository(
         const val KEY_LENGTH_UNIT = "length_unit"
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         const val KEY_BIOMETRIC_LOCK_ENABLED = "biometric_lock_enabled"
+        const val KEY_REMINDER_ENABLED = "reminder_enabled"
+        const val KEY_REMINDER_HOUR = "reminder_hour"
+        const val KEY_REMINDER_MINUTE = "reminder_minute"
+        const val KEY_REMINDER_DAYS = "reminder_days"
+        const val KEY_SEEN_ACHIEVEMENTS = "seen_achievements"
+        const val KEY_SEEN_ACHIEVEMENTS_INIT = "seen_achievements_init"
     }
 }

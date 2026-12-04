@@ -37,6 +37,8 @@ class PreferencesRepositoryTest {
         repository.setLengthUnit(LengthUnit.IN)
         repository.setOnboardingCompleted(true)
         repository.setBiometricLockEnabled(true)
+        repository.setReminderConfig(enabled = true, hour = 19, minute = 30, daysOfWeek = setOf(2, 4, 6))
+        repository.markAchievementsSeen(setOf("FIRST_WEIGHT", "STREAK_7"))
 
         // Simula reabrir o app lendo novamente das preferências salvas
         val reopened = MultiplatformPreferencesRepository(backingSettings).getPreferences()
@@ -45,6 +47,12 @@ class PreferencesRepositoryTest {
         assertEquals(LengthUnit.IN, reopened.lengthUnit)
         assertTrue(reopened.onboardingCompleted)
         assertTrue(reopened.biometricLockEnabled)
+        assertTrue(reopened.reminderEnabled)
+        assertEquals(19, reopened.reminderHour)
+        assertEquals(30, reopened.reminderMinute)
+        assertEquals(setOf(2, 4, 6), reopened.reminderDaysOfWeek)
+        assertTrue(reopened.seenAchievementsInitialized)
+        assertEquals(setOf("FIRST_WEIGHT", "STREAK_7"), reopened.seenAchievementIds)
 
         // Apagar tudo volta ao estado inicial limpo
         repository.clearAll()

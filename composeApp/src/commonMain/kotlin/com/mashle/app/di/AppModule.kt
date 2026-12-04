@@ -11,6 +11,7 @@ import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
 import com.mashle.app.ui.auth.AuthViewModel
+import com.mashle.app.ui.engagement.EngagementViewModel
 import com.mashle.app.ui.friends.FriendsViewModel
 import com.mashle.app.ui.history.HistoryViewModel
 import com.mashle.app.ui.home.HomeViewModel
@@ -45,6 +46,7 @@ val appModule = module {
 
     // ViewModels
     viewModelOf(::ThemeViewModel)
+    viewModelOf(::EngagementViewModel)
     viewModelOf(::AuthViewModel)
     viewModelOf(::OnboardingViewModel)
     viewModelOf(::HomeViewModel)

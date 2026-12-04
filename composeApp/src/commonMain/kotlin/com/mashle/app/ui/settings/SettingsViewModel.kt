@@ -11,6 +11,8 @@ import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.UserProfile
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.reminder.ReminderScheduleCalculator
+import com.mashle.app.domain.reminder.ReminderScheduler
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.MeasurementRepository
@@ -93,7 +95,8 @@ class SettingsViewModel(
     private val userProfileRepository: UserProfileRepository,
     private val weightRepository: WeightRepository,
     private val measurementRepository: MeasurementRepository,
-    private val reportExporter: ReportExporter
+    private val reportExporter: ReportExporter,
+    private val reminderScheduler: ReminderScheduler
 ) : ViewModel() {
 
     private val dialogState = MutableStateFlow(SettingsDialogState())
@@ -162,7 +165,81 @@ class SettingsViewModel(
     }
 
     fun onBiometricError(message: String) {
-        dialogState.update { it.copy(statusMessage = message) }
+        dialogState.update { it.copy(statusMessage = null, errorMessage = message) }
+    }
+
+    fun onReminderToggle(enabled: Boolean) {
+        val prefs = preferencesRepository.getPreferences()
+        preferencesRepository.setReminderConfig(
+            enabled = enabled,
+            hour = prefs.reminderHour,
+            minute = prefs.reminderMinute,
+            daysOfWeek = prefs.reminderDaysOfWeek
+        )
+        if (enabled) {
+            reminderScheduler.schedule(prefs.reminderHour, prefs.reminderMinute, prefs.reminderDaysOfWeek)
+            val summary = ReminderScheduleCalculator.formatSummary(
+                prefs.reminderHour,
+                prefs.reminderMinute,
+                prefs.reminderDaysOfWeek
+            )
+            dialogState.update {
+                it.copy(statusMessage = "Lembrete ativado: $summary.", errorMessage = null)
+            }
+        } else {
+            reminderScheduler.cancel()
+            dialogState.update {
+                it.copy(statusMessage = "Lembrete local desativado.", errorMessage = null)
+            }
+        }
+    }
+
+    fun onReminderPermissionDenied() {
+        dialogState.update {
+            it.copy(
+                statusMessage = null,
+                errorMessage = "Permita notificações nas configurações do aparelho para ativar os lembretes."
+            )
+        }
+    }
+
+    fun onReminderTimeSelected(hour: Int, minute: Int) {
+        val prefs = preferencesRepository.getPreferences()
+        preferencesRepository.setReminderConfig(
+            enabled = prefs.reminderEnabled,
+            hour = hour,
+            minute = minute,
+            daysOfWeek = prefs.reminderDaysOfWeek
+        )
+        if (prefs.reminderEnabled) {
+            reminderScheduler.schedule(hour, minute, prefs.reminderDaysOfWeek)
+        }
+    }
+
+    fun onReminderStepMinutes(deltaMinutes: Int) {
+        val prefs = preferencesRepository.getPreferences()
+        val total = (prefs.reminderHour * 60 + prefs.reminderMinute + deltaMinutes + 24 * 60) % (24 * 60)
+        onReminderTimeSelected(hour = total / 60, minute = total % 60)
+    }
+
+    fun onReminderDayToggle(dayOfWeek: Int) {
+        val prefs = preferencesRepository.getPreferences()
+        val current = prefs.reminderDaysOfWeek
+        val updated = if (dayOfWeek in current) {
+            if (current.size <= 1) return // Mantém pelo menos 1 dia selecionado
+            current - dayOfWeek
+        } else {
+            current + dayOfWeek
+        }
+        preferencesRepository.setReminderConfig(
+            enabled = prefs.reminderEnabled,
+            hour = prefs.reminderHour,
+            minute = prefs.reminderMinute,
+            daysOfWeek = updated
+        )
+        if (prefs.reminderEnabled) {
+            reminderScheduler.schedule(prefs.reminderHour, prefs.reminderMinute, updated)
+        }
     }
 
     fun onRequestSignOut() {
@@ -178,6 +255,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             // Sincroniza pendências antes de sair e limpa o banco local para isolar contas diferentes no mesmo aparelho
             cloudSyncRepository.syncAll()
+            reminderScheduler.cancel()
             weightRepository.deleteAll()
             measurementRepository.deleteAll()
             userProfileRepository.deleteProfile()
@@ -352,6 +430,7 @@ class SettingsViewModel(
             dialogState.update { it.copy(isResetting = true) }
             try {
                 cloudSyncRepository.clearCloudPrivateData()
+                reminderScheduler.cancel()
                 weightRepository.deleteAll()
                 measurementRepository.deleteAll()
                 userProfileRepository.deleteProfile()
@@ -406,6 +485,7 @@ class SettingsViewModel(
             }
             when (result) {
                 AuthResult.AccountDeleted -> {
+                    reminderScheduler.cancel()
                     weightRepository.deleteAll()
                     measurementRepository.deleteAll()
                     userProfileRepository.deleteProfile()
