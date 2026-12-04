@@ -26,11 +26,13 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -266,16 +268,29 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
-                    MashleSecondaryButton(
-                        text = "Editar perfil social",
-                        icon = Icons.Filled.Edit,
-                        onClick = viewModel::onOpenEditProfile,
-                        height = 46.dp,
-                        containerColor = Color.White.copy(alpha = 0.10f),
-                        contentColor = Color.White,
-                        borderColor = MashleNeonMint.copy(alpha = 0.45f),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MashleSecondaryButton(
+                            text = "Editar perfil",
+                            icon = Icons.Filled.Edit,
+                            onClick = viewModel::onOpenEditProfile,
+                            height = 46.dp,
+                            containerColor = Color.White.copy(alpha = 0.10f),
+                            contentColor = Color.White,
+                            borderColor = MashleNeonMint.copy(alpha = 0.45f),
+                            modifier = Modifier.weight(1f)
+                        )
+                        MashlePrimaryButton(
+                            text = "Compartilhar",
+                            icon = Icons.Filled.Share,
+                            isLoading = state.isSharingCard,
+                            onClick = { viewModel.onShareAchievementCard(null) },
+                            height = 46.dp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -448,7 +463,14 @@ fun ProfileScreen(
                 }
 
                 state.achievements.items.forEach { badge ->
-                    AchievementRowCard(badge = badge)
+                    AchievementRowCard(
+                        badge = badge,
+                        onShareClick = if (badge.unlocked) {
+                            { viewModel.onShareAchievementCard(badge.id) }
+                        } else {
+                            null
+                        }
+                    )
                 }
             }
         }
@@ -587,7 +609,10 @@ private fun PrivacySwitchRow(
 }
 
 @Composable
-private fun AchievementRowCard(badge: AchievementStatus) {
+private fun AchievementRowCard(
+    badge: AchievementStatus,
+    onShareClick: (() -> Unit)? = null
+) {
     val containerColor = if (badge.unlocked) {
         MaterialTheme.colorScheme.surfaceContainer
     } else {
@@ -642,16 +667,27 @@ private fun AchievementRowCard(badge: AchievementStatus) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Icon(
-                imageVector = if (badge.unlocked) Icons.Filled.Verified else Icons.Filled.Lock,
-                contentDescription = if (badge.unlocked) "Conquistada" else "Bloqueada",
-                tint = if (badge.unlocked) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(20.dp)
-            )
+            if (badge.unlocked && onShareClick != null) {
+                IconButton(onClick = onShareClick) {
+                    Icon(
+                        imageVector = Icons.Filled.Share,
+                        contentDescription = "Compartilhar conquista",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            } else {
+                Icon(
+                    imageVector = if (badge.unlocked) Icons.Filled.Verified else Icons.Filled.Lock,
+                    contentDescription = if (badge.unlocked) "Conquistada" else "Bloqueada",
+                    tint = if (badge.unlocked) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }

@@ -2,7 +2,11 @@ package com.mashle.app.ui.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mashle.app.domain.export.ExportResult
+import com.mashle.app.domain.export.ShareCardData
+import com.mashle.app.domain.export.ShareCardExporter
 import com.mashle.app.domain.model.AchievementCheer
+import com.mashle.app.domain.model.AchievementId
 import com.mashle.app.domain.model.AchievementSummary
 import com.mashle.app.domain.model.SocialPrivacySettings
 import com.mashle.app.domain.model.SocialProfile
@@ -51,6 +55,7 @@ data class ProfileUiState(
     val usernameError: String? = null,
     val displayNameError: String? = null,
     val isSaving: Boolean = false,
+    val isSharingCard: Boolean = false,
     val feedbackMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -64,6 +69,7 @@ private data class ProfileEditorState(
     val usernameError: String? = null,
     val displayNameError: String? = null,
     val isSaving: Boolean = false,
+    val isSharingCard: Boolean = false,
     val feedbackMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -82,7 +88,8 @@ class ProfileViewModel(
     private val measurementRepository: MeasurementRepository,
     private val preferencesRepository: PreferencesRepository,
     private val socialProfileRepository: SocialProfileRepository,
-    friendsRepository: FriendsRepository
+    friendsRepository: FriendsRepository,
+    private val shareCardExporter: ShareCardExporter
 ) : ViewModel() {
 
     private val editorState = MutableStateFlow(ProfileEditorState())
@@ -132,6 +139,7 @@ class ProfileViewModel(
             usernameError = editor.usernameError,
             displayNameError = editor.displayNameError,
             isSaving = editor.isSaving,
+            isSharingCard = editor.isSharingCard,
             feedbackMessage = editor.feedbackMessage,
             errorMessage = editor.errorMessage
         )
@@ -259,6 +267,44 @@ class ProfileViewModel(
 
                 is SocialProfileSaveResult.Error -> editorState.update {
                     it.copy(errorMessage = result.message)
+                }
+            }
+        }
+    }
+
+    fun onShareAchievementCard(specificBadge: AchievementId? = null) {
+        val state = uiState.value
+        if (state.isSharingCard) return
+
+        val highlightBadge = specificBadge
+            ?: state.achievements.items.lastOrNull { it.unlocked }?.id
+
+        val privacy = state.socialProfile?.privacy ?: SocialPrivacySettings()
+        val data = ShareCardData(
+            displayName = state.displayName,
+            username = state.socialProfile?.username,
+            badgeEmoji = highlightBadge?.badgeEmoji ?: "🔥",
+            badgeTitle = highlightBadge?.titlePtBr ?: "Jornada no Mashle",
+            badgeDescription = highlightBadge?.descriptionPtBr
+                ?: "Mantendo foco e constância todos os dias!",
+            streakDays = state.achievements.currentStreakDays,
+            unlockedCount = state.achievements.unlockedCount,
+            totalAchievements = state.achievements.items.size.coerceAtLeast(1),
+            goalProgressPercent = if (privacy.shareProgressPercent) {
+                state.achievements.goalProgressPercent
+            } else {
+                null
+            }
+        )
+
+        viewModelScope.launch {
+            editorState.update { it.copy(isSharingCard = true, feedbackMessage = null, errorMessage = null) }
+            when (val result = shareCardExporter.shareAchievementCard(data)) {
+                is ExportResult.Success -> editorState.update {
+                    it.copy(isSharingCard = false, feedbackMessage = result.message)
+                }
+                is ExportResult.Error -> editorState.update {
+                    it.copy(isSharingCard = false, errorMessage = result.message)
                 }
             }
         }

@@ -3,15 +3,21 @@ package com.mashle.app.ui.friends
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mashle.app.domain.model.AchievementCheer
+import com.mashle.app.domain.model.ConsistencyRankEntry
 import com.mashle.app.domain.model.FriendActionResult
 import com.mashle.app.domain.model.FriendRelation
 import com.mashle.app.domain.model.FriendshipStatus
+import com.mashle.app.domain.model.FriendshipUtils
 import com.mashle.app.domain.model.SocialProfile
 import com.mashle.app.domain.model.WeightUnit
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.FriendsRepository
+import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.SocialProfileRepository
+import com.mashle.app.domain.repository.UserProfileRepository
+import com.mashle.app.domain.repository.WeightRepository
+import com.mashle.app.domain.util.AchievementEngine
 import com.mashle.app.domain.util.InputValidator
 import com.mashle.app.domain.util.ValidationResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +44,7 @@ data class FriendsUiState(
     val incomingRequests: List<FriendRelation> = emptyList(),
     val outgoingRequests: List<FriendRelation> = emptyList(),
     val acceptedFriends: List<FriendRelation> = emptyList(),
+    val consistencyRanking: List<ConsistencyRankEntry> = emptyList(),
     val cheersByFriendUid: Map<String, List<AchievementCheer>> = emptyMap(),
     val pendingRemoveFriend: FriendRelation? = null,
     val actionMessage: String? = null,
@@ -54,19 +61,46 @@ private data class FriendsLocalState(
     val actionError: String? = null
 )
 
+private data class MyConsistencyStats(
+    val displayName: String,
+    val streakDays: Int,
+    val unlockedCount: Int,
+    val weightUnit: WeightUnit
+)
+
 /**
- * ViewModel da aba Amigos e Feed de Conquistas.
+ * ViewModel da aba Amigos, Desafio de Constância e Feed de Conquistas.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class FriendsViewModel(
     private val authRepository: AuthRepository,
     private val socialProfileRepository: SocialProfileRepository,
     private val friendsRepository: FriendsRepository,
+    userProfileRepository: UserProfileRepository,
+    weightRepository: WeightRepository,
+    measurementRepository: MeasurementRepository,
     preferencesRepository: PreferencesRepository
 ) : ViewModel() {
 
     private val localState = MutableStateFlow(FriendsLocalState())
     private val relationsFlow = friendsRepository.observeFriendRelations()
+
+    private val myStatsFlow: Flow<MyConsistencyStats> = combine(
+        userProfileRepository.observeProfile(),
+        weightRepository.observeAll(),
+        measurementRepository.observeAll(),
+        preferencesRepository.observePreferences()
+    ) { profile, weights, measurements, prefs ->
+        val summary = AchievementEngine.evaluate(profile, weights, measurements)
+        MyConsistencyStats(
+            displayName = profile?.name?.takeIf { it.isNotBlank() }
+                ?: authRepository.getCurrentUser()?.displayName
+                ?: "Você",
+            streakDays = summary.currentStreakDays,
+            unlockedCount = summary.unlockedCount,
+            weightUnit = prefs.weightUnit
+        )
+    }
 
     private val cheersMapFlow: Flow<Map<String, List<AchievementCheer>>> =
         relationsFlow.flatMapLatest { relations ->
@@ -85,22 +119,35 @@ class FriendsViewModel(
 
     val uiState: StateFlow<FriendsUiState> = combine(
         socialProfileRepository.observeMySocialProfile(),
-        preferencesRepository.observePreferences(),
+        myStatsFlow,
         relationsFlow,
         cheersMapFlow,
         localState
-    ) { mySocial, prefs, relations, cheersMap, local ->
+    ) { mySocial, myStats, relations, cheersMap, local ->
+        val myUid = authRepository.getCurrentUser()?.uid.orEmpty()
+        val accepted = relations.filter { it.status == FriendshipStatus.ACCEPTED }
+        val ranking = FriendshipUtils.buildConsistencyRanking(
+            myUid = myUid,
+            myDisplayName = mySocial?.displayName ?: myStats.displayName,
+            myUsername = mySocial?.username,
+            myAvatarColorIndex = mySocial?.avatarColorIndex ?: 0,
+            myStreakDays = myStats.streakDays,
+            myUnlockedCount = myStats.unlockedCount,
+            acceptedFriends = accepted
+        )
+
         FriendsUiState(
-            myUid = authRepository.getCurrentUser()?.uid.orEmpty(),
+            myUid = myUid,
             mySocialProfile = mySocial,
-            weightUnit = prefs.weightUnit,
+            weightUnit = myStats.weightUnit,
             searchQuery = local.searchQuery,
             isSearching = local.isSearching,
             searchResult = local.searchResult,
             searchFeedback = local.searchFeedback,
             incomingRequests = relations.filter { it.status == FriendshipStatus.PENDING && it.isIncomingRequest },
             outgoingRequests = relations.filter { it.status == FriendshipStatus.PENDING && !it.isIncomingRequest },
-            acceptedFriends = relations.filter { it.status == FriendshipStatus.ACCEPTED },
+            acceptedFriends = accepted,
+            consistencyRanking = ranking,
             cheersByFriendUid = cheersMap,
             pendingRemoveFriend = local.pendingRemoveFriend,
             actionMessage = local.actionMessage,

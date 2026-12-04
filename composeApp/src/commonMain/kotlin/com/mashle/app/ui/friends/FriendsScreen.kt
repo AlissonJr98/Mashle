@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PersonAdd
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.AchievementCheer
 import com.mashle.app.domain.model.AchievementId
+import com.mashle.app.domain.model.ConsistencyRankEntry
 import com.mashle.app.domain.model.FriendRelation
 import com.mashle.app.domain.model.FriendshipUtils
 import com.mashle.app.domain.model.SocialProfile
@@ -291,8 +293,15 @@ fun FriendsScreen(
             }
         }
 
-        // 4. Feed de Amigos e Conquistas
-        MashleFadeInItem(index = 4) {
+        // 4. Desafio de Constância (Ranking focado apenas em sequência e conquistas — zero peso exposto!)
+        if (state.consistencyRanking.size >= 2) {
+            MashleFadeInItem(index = 4) {
+                ConsistencyRankingCard(entries = state.consistencyRanking)
+            }
+        }
+
+        // 5. Feed de Amigos e Conquistas
+        MashleFadeInItem(index = 5) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -368,6 +377,119 @@ fun FriendsScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ConsistencyRankingCard(entries: List<ConsistencyRankEntry>) {
+    MashleHeroCard {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MashleIconBadge(
+                icon = Icons.Filled.EmojiEvents,
+                tint = MashleAmber,
+                backgroundColor = MashleAmber.copy(alpha = 0.16f)
+            )
+            Column {
+                Text(
+                    text = "Desafio de Constância",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White
+                )
+                Text(
+                    text = "Ranking de sequência e medalhas entre amigos",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFB5C4C9)
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            entries.take(6).forEach { entry ->
+                val medal = when (entry.rank) {
+                    1 -> "🥇"
+                    2 -> "🥈"
+                    3 -> "🥉"
+                    else -> "#${entry.rank}"
+                }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (entry.isCurrentUser) {
+                        MashleNeonMint.copy(alpha = 0.14f)
+                    } else {
+                        Color.White.copy(alpha = 0.06f)
+                    },
+                    border = BorderStroke(
+                        width = if (entry.isCurrentUser) 1.2.dp else 1.dp,
+                        color = if (entry.isCurrentUser) {
+                            MashleNeonMint.copy(alpha = 0.55f)
+                        } else {
+                            Color.White.copy(alpha = 0.10f)
+                        }
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = medal,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            FriendAvatar(
+                                displayName = entry.displayName,
+                                colorIndex = entry.avatarColorIndex,
+                                sizeDp = 36
+                            )
+                            Column {
+                                Text(
+                                    text = if (entry.isCurrentUser) "${entry.displayName} (Você)" else entry.displayName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                entry.username?.let { u ->
+                                    Text(
+                                        text = "@$u",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MashleNeonMint
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🔥 ${entry.streakDays}d",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MashleAmber
+                            )
+                            Text(
+                                text = "🏆 ${entry.unlockedAchievementsCount}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(0xFFD5E3E7)
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

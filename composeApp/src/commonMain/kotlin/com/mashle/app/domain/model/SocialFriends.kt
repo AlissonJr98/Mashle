@@ -33,13 +33,28 @@ data class AchievementCheer(
     val createdAtEpochMillis: Long
 )
 
+/**
+ * Posição no Desafio de Constância entre amigos (focado apenas em sequência e conquistas,
+ * sem nunca expor peso corporal).
+ */
+data class ConsistencyRankEntry(
+    val uid: String,
+    val displayName: String,
+    val username: String?,
+    val avatarColorIndex: Int,
+    val streakDays: Int,
+    val unlockedAchievementsCount: Int,
+    val isCurrentUser: Boolean,
+    val rank: Int
+)
+
 sealed interface FriendActionResult {
     data class Success(val message: String) : FriendActionResult
     data class Error(val message: String) : FriendActionResult
 }
 
 /**
- * Gera um ID determinístico e ordenado para o par de amigos (evita convites duplicados).
+ * Utilitários puros e testáveis para amizades, reações e ranking de constância.
  */
 object FriendshipUtils {
     val ALLOWED_CHEER_EMOJIS = listOf("👏", "🔥", "💪")
@@ -52,4 +67,59 @@ object FriendshipUtils {
 
     fun cheerId(senderUid: String, achievementId: String): String =
         "${senderUid}_${achievementId}"
+
+    /**
+     * Monta o ranking de constância ordenando por maior sequência de dias,
+     * desempate por total de conquistas desbloqueadas e ordem alfabética.
+     */
+    fun buildConsistencyRanking(
+        myUid: String,
+        myDisplayName: String,
+        myUsername: String?,
+        myAvatarColorIndex: Int,
+        myStreakDays: Int,
+        myUnlockedCount: Int,
+        acceptedFriends: List<FriendRelation>
+    ): List<ConsistencyRankEntry> {
+        val raw = buildList {
+            if (myUid.isNotBlank()) {
+                add(
+                    ConsistencyRankEntry(
+                        uid = myUid,
+                        displayName = myDisplayName.ifBlank { "Você" },
+                        username = myUsername,
+                        avatarColorIndex = myAvatarColorIndex,
+                        streakDays = myStreakDays.coerceAtLeast(0),
+                        unlockedAchievementsCount = myUnlockedCount.coerceAtLeast(0),
+                        isCurrentUser = true,
+                        rank = 0
+                    )
+                )
+            }
+
+            acceptedFriends.forEach { rel ->
+                val p = rel.friendProfile ?: return@forEach
+                add(
+                    ConsistencyRankEntry(
+                        uid = rel.friendUid,
+                        displayName = p.displayName,
+                        username = p.username,
+                        avatarColorIndex = p.avatarColorIndex,
+                        streakDays = p.currentStreakDays.coerceAtLeast(0),
+                        unlockedAchievementsCount = p.unlockedAchievementIds.size,
+                        isCurrentUser = false,
+                        rank = 0
+                    )
+                )
+            }
+        }
+
+        return raw
+            .sortedWith(
+                compareByDescending<ConsistencyRankEntry> { it.streakDays }
+                    .thenByDescending { it.unlockedAchievementsCount }
+                    .thenBy { it.displayName.lowercase() }
+            )
+            .mapIndexed { index, entry -> entry.copy(rank = index + 1) }
+    }
 }

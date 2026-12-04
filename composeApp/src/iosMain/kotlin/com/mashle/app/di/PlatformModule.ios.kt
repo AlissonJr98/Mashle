@@ -7,12 +7,14 @@ import com.mashle.app.data.repository.IosCloudSyncRepository
 import com.mashle.app.data.repository.IosFriendsRepository
 import com.mashle.app.data.repository.IosSocialProfileRepository
 import com.mashle.app.domain.export.ReportExporter
+import com.mashle.app.domain.export.ShareCardExporter
 import com.mashle.app.domain.reminder.ReminderScheduler
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.FriendsRepository
 import com.mashle.app.domain.repository.SocialProfileRepository
 import com.mashle.app.export.IosReportExporter
+import com.mashle.app.export.IosShareCardExporter
 import com.mashle.app.reminder.IosReminderScheduler
 import com.russhwolf.settings.NSUserDefaultsSettings
 import com.russhwolf.settings.Settings
@@ -50,6 +52,10 @@ actual fun platformModule(): Module = module {
 
     single<ReportExporter> {
         IosReportExporter()
+    }
+
+    single<ShareCardExporter> {
+        IosShareCardExporter()
     }
 
     single<ReminderScheduler> {

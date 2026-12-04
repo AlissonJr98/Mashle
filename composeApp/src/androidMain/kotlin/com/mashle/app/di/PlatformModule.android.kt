@@ -8,12 +8,14 @@ import com.mashle.app.data.repository.FirestoreCloudSyncRepository
 import com.mashle.app.data.repository.FirestoreFriendsRepository
 import com.mashle.app.data.repository.FirestoreSocialProfileRepository
 import com.mashle.app.domain.export.ReportExporter
+import com.mashle.app.domain.export.ShareCardExporter
 import com.mashle.app.domain.reminder.ReminderScheduler
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.FriendsRepository
 import com.mashle.app.domain.repository.SocialProfileRepository
 import com.mashle.app.export.AndroidReportExporter
+import com.mashle.app.export.AndroidShareCardExporter
 import com.mashle.app.reminder.AndroidReminderScheduler
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
@@ -71,6 +73,10 @@ actual fun platformModule(): Module = module {
 
     single<ReportExporter> {
         AndroidReportExporter(context = get())
+    }
+
+    single<ShareCardExporter> {
+        AndroidShareCardExporter(context = get())
     }
 
     single<ReminderScheduler> {
