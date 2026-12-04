@@ -24,6 +24,8 @@ import com.mashle.app.domain.util.InputValidator
 import com.mashle.app.domain.util.ReportFormatter
 import com.mashle.app.domain.util.UnitConverter
 import com.mashle.app.domain.util.ValidationResult
+import com.mashle.app.domain.widget.WidgetSnapshot
+import com.mashle.app.domain.widget.WidgetUpdater
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -96,7 +98,8 @@ class SettingsViewModel(
     private val weightRepository: WeightRepository,
     private val measurementRepository: MeasurementRepository,
     private val reportExporter: ReportExporter,
-    private val reminderScheduler: ReminderScheduler
+    private val reminderScheduler: ReminderScheduler,
+    private val widgetUpdater: WidgetUpdater
 ) : ViewModel() {
 
     private val dialogState = MutableStateFlow(SettingsDialogState())
@@ -153,6 +156,16 @@ class SettingsViewModel(
 
     fun onBiometricLockConfirmed(enabled: Boolean) {
         preferencesRepository.setBiometricLockEnabled(enabled)
+        if (enabled) {
+            widgetUpdater.update(
+                WidgetSnapshot(
+                    weightLabel = "",
+                    goalLabel = "",
+                    progressPercent = 0,
+                    isPrivateLocked = true
+                )
+            )
+        }
         dialogState.update {
             it.copy(
                 statusMessage = if (enabled) {
@@ -256,6 +269,7 @@ class SettingsViewModel(
             // Sincroniza pendências antes de sair e limpa o banco local para isolar contas diferentes no mesmo aparelho
             cloudSyncRepository.syncAll()
             reminderScheduler.cancel()
+            widgetUpdater.clear()
             weightRepository.deleteAll()
             measurementRepository.deleteAll()
             userProfileRepository.deleteProfile()
@@ -431,6 +445,7 @@ class SettingsViewModel(
             try {
                 cloudSyncRepository.clearCloudPrivateData()
                 reminderScheduler.cancel()
+                widgetUpdater.clear()
                 weightRepository.deleteAll()
                 measurementRepository.deleteAll()
                 userProfileRepository.deleteProfile()
@@ -486,6 +501,7 @@ class SettingsViewModel(
             when (result) {
                 AuthResult.AccountDeleted -> {
                     reminderScheduler.cancel()
+                    widgetUpdater.clear()
                     weightRepository.deleteAll()
                     measurementRepository.deleteAll()
                     userProfileRepository.deleteProfile()

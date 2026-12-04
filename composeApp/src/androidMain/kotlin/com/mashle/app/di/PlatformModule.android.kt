@@ -14,9 +14,11 @@ import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.FriendsRepository
 import com.mashle.app.domain.repository.SocialProfileRepository
+import com.mashle.app.domain.widget.WidgetUpdater
 import com.mashle.app.export.AndroidReportExporter
 import com.mashle.app.export.AndroidShareCardExporter
 import com.mashle.app.reminder.AndroidReminderScheduler
+import com.mashle.app.widget.AndroidWidgetUpdater
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import org.koin.core.module.Module
@@ -81,5 +83,9 @@ actual fun platformModule(): Module = module {
 
     single<ReminderScheduler> {
         AndroidReminderScheduler(context = get())
+    }
+
+    single<WidgetUpdater> {
+        AndroidWidgetUpdater(context = get())
     }
 }

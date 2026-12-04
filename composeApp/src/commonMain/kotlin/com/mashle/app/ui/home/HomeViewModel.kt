@@ -19,7 +19,10 @@ import com.mashle.app.domain.util.ChartPeriod
 import com.mashle.app.domain.util.GoalProgressResult
 import com.mashle.app.domain.util.HealthMetricsCalculator
 import com.mashle.app.domain.util.MonthlySummary
+import com.mashle.app.domain.util.UnitConverter
 import com.mashle.app.domain.util.WaistHeightResult
+import com.mashle.app.domain.widget.WidgetSnapshot
+import com.mashle.app.domain.widget.WidgetUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,7 +68,8 @@ class HomeViewModel(
     userProfileRepository: UserProfileRepository,
     weightRepository: WeightRepository,
     measurementRepository: MeasurementRepository,
-    preferencesRepository: PreferencesRepository
+    preferencesRepository: PreferencesRepository,
+    private val widgetUpdater: WidgetUpdater
 ) : ViewModel() {
 
     private val filterState = MutableStateFlow(HomeChartFilterState())
@@ -177,6 +181,36 @@ class HomeViewModel(
             measurementChartPoints.last().value - measurementChartPoints.first().value
         } else {
             null
+        }
+
+        // Atualiza o Widget da tela inicial respeitando o bloqueio biométrico
+        if (prefs.biometricLockEnabled) {
+            widgetUpdater.update(
+                WidgetSnapshot(
+                    weightLabel = "",
+                    goalLabel = "",
+                    progressPercent = 0,
+                    isPrivateLocked = true
+                )
+            )
+        } else if (latestWeight != null) {
+            val weightLabel = UnitConverter.formatWeight(latestWeight.weightKg, prefs.weightUnit)
+            val pct = ((goalProgress?.progressFraction ?: 0f) * 100f).toInt().coerceIn(0, 100)
+            val goalLabel = when {
+                goalProgress == null -> "Acompanhe sua evolução"
+                goalProgress.isGoalReached -> "Meta atingida!"
+                else -> "Meta: ${UnitConverter.formatWeight(goalProgress.targetWeightKg, prefs.weightUnit)}"
+            }
+            widgetUpdater.update(
+                WidgetSnapshot(
+                    weightLabel = weightLabel,
+                    goalLabel = goalLabel,
+                    progressPercent = pct,
+                    isPrivateLocked = false
+                )
+            )
+        } else {
+            widgetUpdater.clear()
         }
 
         HomeUiState(

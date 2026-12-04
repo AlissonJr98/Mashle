@@ -1,11 +1,13 @@
 package com.mashle.app.android
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
@@ -39,12 +41,17 @@ class MainActivity : AppCompatActivity() {
 
     private var isAppLocked by mutableStateOf(false)
     private var lockErrorMessage by mutableStateOf<String?>(null)
+    private var openAddWeightTrigger by mutableIntStateOf(0)
     private var isPromptInFlight = false
     private var biometricLockEnabled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        if (shouldOpenAddWeight(intent)) {
+            openAddWeightTrigger++
+        }
 
         biometricController = AndroidBiometricAuthController(this)
         googleSignInController = AndroidGoogleSignInController(this)
@@ -73,11 +80,20 @@ class MainActivity : AppCompatActivity() {
                 biometricAuthController = biometricController,
                 googleSignInController = googleSignInController,
                 notificationPermissionController = notificationPermissionController,
+                openAddWeightTrigger = openAddWeightTrigger,
                 isLocked = isAppLocked,
                 lockErrorMessage = lockErrorMessage,
                 onUnlockClick = { triggerBiometricUnlock() },
                 overlay = { DebugUpdateDialog() }
             )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (shouldOpenAddWeight(intent)) {
+            openAddWeightTrigger++
         }
     }
 
@@ -140,7 +156,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private companion object {
-        const val KEY_UNLOCKED = "mashle_session_unlocked"
+    private fun shouldOpenAddWeight(intent: Intent?): Boolean =
+        intent?.getBooleanExtra(EXTRA_OPEN_ADD_WEIGHT, false) == true ||
+            intent?.action == ACTION_WIDGET_ADD_WEIGHT
+
+    companion object {
+        const val ACTION_WIDGET_ADD_WEIGHT = "com.mashle.app.action.WIDGET_ADD_WEIGHT"
+        const val EXTRA_OPEN_ADD_WEIGHT = "extra_open_add_weight"
+        private const val KEY_UNLOCKED = "mashle_session_unlocked"
     }
 }

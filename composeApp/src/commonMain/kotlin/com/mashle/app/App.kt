@@ -34,6 +34,7 @@ fun App(
     biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController,
     googleSignInController: GoogleSignInController = UnavailableGoogleSignInController,
     notificationPermissionController: NotificationPermissionController = GrantedNotificationPermissionController,
+    openAddWeightTrigger: Int = 0,
     isLocked: Boolean = false,
     lockErrorMessage: String? = null,
     onUnlockClick: () -> Unit = {},
@@ -64,6 +65,7 @@ fun App(
                     startDestination = initialRoute,
                     onboardingCompleted = preferences.onboardingCompleted,
                     pendingFriendRequestsCount = pendingFriendRequestsCount,
+                    openAddWeightTrigger = if (currentUser != null && preferences.onboardingCompleted) openAddWeightTrigger else 0,
                     biometricAuthController = biometricAuthController,
                     googleSignInController = googleSignInController,
                     notificationPermissionController = notificationPermissionController

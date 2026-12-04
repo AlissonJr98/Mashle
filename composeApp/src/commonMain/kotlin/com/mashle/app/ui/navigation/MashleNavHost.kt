@@ -34,6 +34,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -113,11 +114,21 @@ fun MashleNavHost(
     startDestination: MashleRoute = MashleRoute.Auth,
     onboardingCompleted: Boolean = false,
     pendingFriendRequestsCount: Int = 0,
+    openAddWeightTrigger: Int = 0,
     biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController,
     googleSignInController: GoogleSignInController = UnavailableGoogleSignInController,
     notificationPermissionController: NotificationPermissionController = GrantedNotificationPermissionController
 ) {
     val navController = rememberNavController()
+
+    // Atalho de 1 toque vindo do botão "+" do Widget Android
+    LaunchedEffect(openAddWeightTrigger) {
+        if (openAddWeightTrigger > 0) {
+            navController.navigate(MashleRoute.AddWeight()) {
+                launchSingleTop = true
+            }
+        }
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 

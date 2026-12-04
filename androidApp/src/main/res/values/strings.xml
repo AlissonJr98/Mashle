@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Mashle</string>
+    <string name="widget_description">Acompanhe seu peso atual, progresso até a meta e registre em 1 toque.</string>
 </resources>

@@ -79,4 +79,28 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 - [x] **Etapa 18:** Estimativa de % de gordura corporal (US Navy), resumo mensal e exportação de relatório CSV/PDF
 - [x] **Etapa 19:** Animação de confete e haptics, badges de convites/reações e lembretes locais configuráveis
 - [x] **Etapa 20:** Cartão compartilhável de conquistas (WhatsApp/Stories) e ranking de constância entre amigos
-- [ ] **Etapa 21:** Widget Android na tela inicial + preparação para Google Play Store (Política de Privacidade e `.aab`)
+- [x] **Etapa 21:** Widget Android na tela inicial + preparação para Google Play Store (Política de Privacidade e `.aab`)
+
+---
+
+## Publicando na Google Play Store (Guia Rápido)
+
+1. **Política de Privacidade:** já pronta em [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md). Você pode publicá-la gratuitamente ativando o **GitHub Pages** nas configurações do repositório (`Settings > Pages > Branch: main`).
+2. **Gerar sua chave de assinatura de produção (`.jks`) — apenas uma vez e guardar em local seguro (NUNCA subir no Git!):**
+   ```powershell
+   keytool -genkeypair -v -keystore mashle-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias mashle
+   ```
+3. **Criar o arquivo `keystore.properties` na raiz do projeto** (já protegido no `.gitignore`):
+   ```properties
+   storeFile=mashle-release.jks
+   storePassword=SUA_SENHA_AQUI
+   keyAlias=mashle
+   keyPassword=SUA_SENHA_AQUI
+   ```
+4. **Registrar o SHA-1 / SHA-256 de produção no Firebase Console** (e o SHA-1 do *App Signing* da Google Play após o primeiro envio) para que o Login com Google funcione também na loja.
+5. **Gerar o Android App Bundle (`.aab`) assinado e ofuscado com R8:**
+   ```powershell
+   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+   .\gradlew.bat :androidApp:bundleRelease
+   ```
+   O arquivo final ficará em `androidApp/build/outputs/bundle/release/androidApp-release.aab`, pronto para enviar no **Google Play Console**.
