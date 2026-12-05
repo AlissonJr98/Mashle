@@ -31,10 +31,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -192,6 +194,15 @@ fun HomeScreen(
                     modifier = Modifier.weight(0.85f)
                 )
             }
+        }
+
+        // Mini-tracker de hidratação diária (Água)
+        MashleFadeInItem(index = 2) {
+            HydrationTrackerCard(
+                intakeMl = state.waterIntakeMl,
+                targetMl = state.waterTargetMl,
+                onAddWater = viewModel::onAddWater
+            )
         }
 
         // Cartão de progresso animado até a meta
@@ -936,6 +947,107 @@ private fun GoalProgressCard(
                 MaterialTheme.colorScheme.onSurface
             }
         )
+    }
+}
+
+@Composable
+private fun HydrationTrackerCard(
+    intakeMl: Int,
+    targetMl: Int,
+    onAddWater: (Int) -> Unit
+) {
+    val safeTarget = targetMl.coerceAtLeast(1500)
+    val fraction = (intakeMl.toFloat() / safeTarget.toFloat()).coerceIn(0f, 1f)
+    val percent = (fraction * 100f).toInt().coerceIn(0, 100)
+    val goalReached = intakeMl >= safeTarget
+
+    MashleCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MashleIconBadge(
+                    icon = Icons.Filled.WaterDrop,
+                    tint = MaterialTheme.colorScheme.tertiary
+                )
+                Column {
+                    Text(
+                        text = "Hidratação de hoje",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = "$intakeMl ml de $safeTarget ml",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (goalReached) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.tertiaryContainer
+                }
+            ) {
+                Text(
+                    text = if (goalReached) "Meta ✓" else "$percent%",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (goalReached) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    },
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        MashleAnimatedProgressBar(progress = fraction, height = 10.dp)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MashleSecondaryButton(
+                text = "+250 ml",
+                onClick = { onAddWater(250) },
+                height = 42.dp,
+                modifier = Modifier.weight(1f)
+            )
+            MashleSecondaryButton(
+                text = "+500 ml",
+                onClick = { onAddWater(500) },
+                height = 42.dp,
+                modifier = Modifier.weight(1f)
+            )
+            if (intakeMl > 0) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    IconButton(
+                        onClick = { onAddWater(-250) },
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Remove,
+                            contentDescription = "Desfazer 250 ml",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Tema oficial Splash Screen Android 12+ (abre sem piscar tela branca, com fundo #293237 e logo Mashle) -->
+    <style name="Theme.Mashle.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#293237</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_img</item>
+        <item name="postSplashScreenTheme">@style/Theme.Mashle</item>
+    </style>
+
     <!-- Tema base sem barra superior clássica, pois o Compose Material 3 desenha toda a interface -->
-    <style name="Theme.Mashle" parent="Theme.AppCompat.DayNight.NoActionBar" />
+    <style name="Theme.Mashle" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">#293237</item>
+    </style>
 </resources>

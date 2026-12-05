@@ -20,5 +20,6 @@ interface PreferencesRepository {
     fun setDiscreteModeEnabled(enabled: Boolean)
     fun setReminderConfig(enabled: Boolean, hour: Int, minute: Int, daysOfWeek: Set<Int>)
     fun markAchievementsSeen(ids: Set<String>)
+    fun addWaterIntakeMl(deltaMl: Int, todayDateBr: String)
     fun clearAll()
 }

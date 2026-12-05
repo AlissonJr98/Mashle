@@ -81,6 +81,18 @@ class MultiplatformPreferencesRepository(
         )
     }
 
+    override fun addWaterIntakeMl(deltaMl: Int, todayDateBr: String) {
+        val current = _preferences.value
+        val baseMl = if (current.waterIntakeDateBr == todayDateBr) current.waterIntakeMl else 0
+        val updatedMl = (baseMl + deltaMl).coerceIn(0, 10_000)
+        settings.putString(KEY_WATER_DATE, todayDateBr)
+        settings.putInt(KEY_WATER_ML, updatedMl)
+        _preferences.value = current.copy(
+            waterIntakeDateBr = todayDateBr,
+            waterIntakeMl = updatedMl
+        )
+    }
+
     override fun clearAll() {
         settings.clear()
         _preferences.value = AppPreferences()
@@ -119,7 +131,9 @@ class MultiplatformPreferencesRepository(
             reminderMinute = settings.getInt(KEY_REMINDER_MINUTE, 0).coerceIn(0, 59),
             reminderDaysOfWeek = parsedDays,
             seenAchievementIds = seenIds,
-            seenAchievementsInitialized = settings.getBoolean(KEY_SEEN_ACHIEVEMENTS_INIT, false)
+            seenAchievementsInitialized = settings.getBoolean(KEY_SEEN_ACHIEVEMENTS_INIT, false),
+            waterIntakeDateBr = settings.getString(KEY_WATER_DATE, ""),
+            waterIntakeMl = settings.getInt(KEY_WATER_ML, 0).coerceIn(0, 10_000)
         )
     }
 
@@ -136,5 +150,7 @@ class MultiplatformPreferencesRepository(
         const val KEY_REMINDER_DAYS = "reminder_days"
         const val KEY_SEEN_ACHIEVEMENTS = "seen_achievements"
         const val KEY_SEEN_ACHIEVEMENTS_INIT = "seen_achievements_init"
+        const val KEY_WATER_DATE = "water_intake_date"
+        const val KEY_WATER_ML = "water_intake_ml"
     }
 }

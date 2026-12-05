@@ -3,6 +3,8 @@ package com.mashle.app.ui.weight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +24,8 @@ import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,12 +40,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.util.WeightContextTags
 import com.mashle.app.ui.components.MashleCard
 import com.mashle.app.ui.components.MashleFeedbackBanner
 import com.mashle.app.ui.components.MashleIconBadge
@@ -52,7 +58,7 @@ import org.koin.core.parameter.parametersOf
 /**
  * Tela moderna de registro (ou edição) de peso corporal com data, hora e nota opcional.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun WeightEntryScreen(
     entryId: Long? = null,
@@ -209,11 +215,40 @@ fun WeightEntryScreen(
                     )
                 }
 
+                Text(
+                    text = "Contexto rápido (opcional)",
+                    style = MaterialTheme.typography.labelLarge
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    WeightContextTags.AVAILABLE_TAGS.forEach { tag ->
+                        val selected = tag in state.selectedTags
+                        FilterChip(
+                            selected = selected,
+                            onClick = { viewModel.onToggleTag(tag) },
+                            label = {
+                                Text(
+                                    text = tag,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value = state.noteInput,
                     onValueChange = viewModel::onNoteChange,
                     label = { Text("Nota (opcional)") },
-                    placeholder = { Text("Ex.: Em jejum, após treino...") },
+                    placeholder = { Text("Ex.: Dor muscular, dormi bem...") },
                     supportingText = {
                         Text("${state.noteInput.length}/${WeightEntryViewModel.MAX_NOTE_LENGTH}")
                     },

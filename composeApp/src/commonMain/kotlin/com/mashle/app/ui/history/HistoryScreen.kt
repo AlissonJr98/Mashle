@@ -45,6 +45,7 @@ import com.mashle.app.domain.model.WeightEntry
 import com.mashle.app.domain.model.WeightUnit
 import com.mashle.app.domain.util.DateTimeUtils
 import com.mashle.app.domain.util.UnitConverter
+import com.mashle.app.domain.util.WeightContextTags
 import com.mashle.app.ui.components.MashleCard
 import com.mashle.app.ui.components.MashleFeedbackBanner
 import com.mashle.app.ui.components.MashleIconBadge
@@ -199,6 +200,7 @@ fun HistoryScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WeightHistoryCard(
     entry: WeightEntry,
@@ -253,13 +255,36 @@ private fun WeightHistoryCard(
             }
         }
 
-        entry.note?.let { note ->
+        val parsedNote = WeightContextTags.parse(entry.note)
+        if (parsedNote.tags.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                parsedNote.tags.forEach { tag ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                    ) {
+                        Text(
+                            text = tag,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (parsedNote.freeText.isNotEmpty()) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
                 Text(
-                    text = note,
+                    text = parsedNote.freeText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier

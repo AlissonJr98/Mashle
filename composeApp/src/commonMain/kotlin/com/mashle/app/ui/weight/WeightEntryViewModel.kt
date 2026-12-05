@@ -11,6 +11,7 @@ import com.mashle.app.domain.util.DateTimeUtils
 import com.mashle.app.domain.util.InputValidator
 import com.mashle.app.domain.util.UnitConverter
 import com.mashle.app.domain.util.ValidationResult
+import com.mashle.app.domain.util.WeightContextTags
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,7 @@ data class WeightEntryUiState(
     val weightInput: String = "",
     val dateInput: String = "",
     val timeInput: String = "",
+    val selectedTags: Set<String> = emptySet(),
     val noteInput: String = "",
     val weightError: String? = null,
     val dateTimeError: String? = null,
@@ -81,13 +83,15 @@ class WeightEntryViewModel(
                 }
             } else {
                 val displayWeight = UnitConverter.toDisplayWeight(existing.weightKg, unit)
+                val parsedNote = WeightContextTags.parse(existing.note)
                 _uiState.update {
                     it.copy(
                         weightUnit = unit,
                         weightInput = UnitConverter.formatDecimal(displayWeight, 1),
                         dateInput = DateTimeUtils.formatDateBr(existing.recordedAtEpochMillis),
                         timeInput = DateTimeUtils.formatTimeBr(existing.recordedAtEpochMillis),
-                        noteInput = existing.note.orEmpty(),
+                        selectedTags = parsedNote.tags,
+                        noteInput = parsedNote.freeText,
                         isLoading = false
                     )
                 }
@@ -119,6 +123,17 @@ class WeightEntryViewModel(
                 timeInput = DateTimeUtils.formatTimeBr(now),
                 dateTimeError = null
             )
+        }
+    }
+
+    fun onToggleTag(tag: String) {
+        _uiState.update { state ->
+            val updated = if (tag in state.selectedTags) {
+                state.selectedTags - tag
+            } else {
+                state.selectedTags + tag
+            }
+            state.copy(selectedTags = updated, generalError = null)
         }
     }
 
@@ -159,7 +174,11 @@ class WeightEntryViewModel(
             id = state.entryId ?: 0L,
             weightKg = (weightResult as ValidationResult.Valid).value,
             recordedAtEpochMillis = (dateTimeResult as ValidationResult.Valid).value,
-            note = state.noteInput.trim().ifEmpty { null }
+            note = WeightContextTags.compose(
+                tags = state.selectedTags,
+                freeText = state.noteInput,
+                maxLength = MAX_NOTE_LENGTH
+            )
         )
 
         viewModelScope.launch {

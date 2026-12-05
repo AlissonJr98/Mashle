@@ -20,5 +20,8 @@ data class AppPreferences(
     val reminderDaysOfWeek: Set<Int> = setOf(1, 2, 3, 4, 5, 6, 7),
     /** IDs de conquistas já celebradas (evita repetir o confete para conquistas antigas). */
     val seenAchievementIds: Set<String> = emptySet(),
-    val seenAchievementsInitialized: Boolean = false
+    val seenAchievementsInitialized: Boolean = false,
+    /** Hidratação diária local (data no formato DD/MM/AAAA + volume em ml). */
+    val waterIntakeDateBr: String = "",
+    val waterIntakeMl: Int = 0
 )

@@ -40,6 +40,8 @@ class PreferencesRepositoryTest {
         repository.setDiscreteModeEnabled(true)
         repository.setReminderConfig(enabled = true, hour = 19, minute = 30, daysOfWeek = setOf(2, 4, 6))
         repository.markAchievementsSeen(setOf("FIRST_WEIGHT", "STREAK_7"))
+        repository.addWaterIntakeMl(250, "05/12/2026")
+        repository.addWaterIntakeMl(500, "05/12/2026")
 
         // Simula reabrir o app lendo novamente das preferências salvas
         val reopened = MultiplatformPreferencesRepository(backingSettings).getPreferences()
@@ -55,6 +57,12 @@ class PreferencesRepositoryTest {
         assertEquals(setOf(2, 4, 6), reopened.reminderDaysOfWeek)
         assertTrue(reopened.seenAchievementsInitialized)
         assertEquals(setOf("FIRST_WEIGHT", "STREAK_7"), reopened.seenAchievementIds)
+        assertEquals(750, reopened.waterIntakeMl)
+        assertEquals("05/12/2026", reopened.waterIntakeDateBr)
+
+        // Novo dia zera automaticamente e soma apenas o novo volume
+        repository.addWaterIntakeMl(250, "06/12/2026")
+        assertEquals(250, repository.getPreferences().waterIntakeMl)
 
         // Apagar tudo volta ao estado inicial limpo
         repository.clearAll()

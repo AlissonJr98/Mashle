@@ -17,12 +17,14 @@ import com.mashle.app.domain.util.BodyFatResult
 import com.mashle.app.domain.util.BodyMeasurementType
 import com.mashle.app.domain.util.ChartDataPoint
 import com.mashle.app.domain.util.ChartPeriod
+import com.mashle.app.domain.util.DateTimeUtils
 import com.mashle.app.domain.util.GoalProgressResult
 import com.mashle.app.domain.util.GoalProjectionResult
 import com.mashle.app.domain.util.HealthMetricsCalculator
 import com.mashle.app.domain.util.MonthlySummary
 import com.mashle.app.domain.util.UnitConverter
 import com.mashle.app.domain.util.WaistHeightResult
+import com.mashle.app.domain.util.WeightContextTags
 import com.mashle.app.domain.widget.WidgetSnapshot
 import com.mashle.app.domain.widget.WidgetUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,7 +63,9 @@ data class HomeUiState(
     val selectedMeasurementType: BodyMeasurementType = BodyMeasurementType.WAIST,
     val availableMeasurementTypes: List<BodyMeasurementType> = emptyList(),
     val measurementChartPoints: List<ChartDataPoint> = emptyList(),
-    val measurementPeriodDeltaCm: Double? = null
+    val measurementPeriodDeltaCm: Double? = null,
+    val waterIntakeMl: Int = 0,
+    val waterTargetMl: Int = 2450
 )
 
 /**
@@ -233,6 +237,10 @@ class HomeViewModel(
             widgetUpdater.clear()
         }
 
+        val todayDateBr = DateTimeUtils.formatDateBr(DateTimeUtils.nowEpochMillis())
+        val currentWaterMl = if (prefs.waterIntakeDateBr == todayDateBr) prefs.waterIntakeMl else 0
+        val targetWaterMl = WeightContextTags.recommendedDailyWaterMl(latestWeight?.weightKg)
+
         HomeUiState(
             userName = profile?.name.orEmpty(),
             weightUnit = prefs.weightUnit,
@@ -257,7 +265,9 @@ class HomeViewModel(
             selectedMeasurementType = activeMeasurementType,
             availableMeasurementTypes = availableMeasurementTypes,
             measurementChartPoints = measurementChartPoints,
-            measurementPeriodDeltaCm = measurementDeltaCm
+            measurementPeriodDeltaCm = measurementDeltaCm,
+            waterIntakeMl = currentWaterMl,
+            waterTargetMl = targetWaterMl
         )
     }.stateIn(
         scope = viewModelScope,
@@ -282,5 +292,10 @@ class HomeViewModel(
     fun onToggleDiscreteMode() {
         val current = preferencesRepository.getPreferences().discreteModeEnabled
         preferencesRepository.setDiscreteModeEnabled(!current)
+    }
+
+    fun onAddWater(deltaMl: Int) {
+        val today = DateTimeUtils.formatDateBr(DateTimeUtils.nowEpochMillis())
+        preferencesRepository.addWaterIntakeMl(deltaMl, today)
     }
 }
