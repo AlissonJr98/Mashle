@@ -11,12 +11,14 @@ import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
+import com.mashle.app.domain.util.BeforeAfterComparison
 import com.mashle.app.domain.util.BmiResult
 import com.mashle.app.domain.util.BodyFatResult
 import com.mashle.app.domain.util.BodyMeasurementType
 import com.mashle.app.domain.util.ChartDataPoint
 import com.mashle.app.domain.util.ChartPeriod
 import com.mashle.app.domain.util.GoalProgressResult
+import com.mashle.app.domain.util.GoalProjectionResult
 import com.mashle.app.domain.util.HealthMetricsCalculator
 import com.mashle.app.domain.util.MonthlySummary
 import com.mashle.app.domain.util.UnitConverter
@@ -39,6 +41,7 @@ data class HomeUiState(
     val userName: String = "",
     val weightUnit: WeightUnit = WeightUnit.KG,
     val lengthUnit: LengthUnit = LengthUnit.CM,
+    val discreteModeEnabled: Boolean = false,
     val latestWeight: WeightEntry? = null,
     val deltaFromPreviousKg: Double? = null,
     val targetWeightKg: Double? = null,
@@ -48,6 +51,8 @@ data class HomeUiState(
     val bodyFatMissingHint: String? = null,
     val monthlySummary: MonthlySummary? = null,
     val goalProgress: GoalProgressResult? = null,
+    val goalProjection: GoalProjectionResult? = null,
+    val beforeAfterComparison: BeforeAfterComparison? = null,
     val selectedPeriod: ChartPeriod = ChartPeriod.DAYS_30,
     val showMovingAverage: Boolean = true,
     val weightChartPoints: List<ChartDataPoint> = emptyList(),
@@ -68,7 +73,7 @@ class HomeViewModel(
     userProfileRepository: UserProfileRepository,
     weightRepository: WeightRepository,
     measurementRepository: MeasurementRepository,
-    preferencesRepository: PreferencesRepository,
+    private val preferencesRepository: PreferencesRepository,
     private val widgetUpdater: WidgetUpdater
 ) : ViewModel() {
 
@@ -159,6 +164,21 @@ class HomeViewModel(
             null
         }
 
+        val goalProjection = if (profile != null && weightsDesc.isNotEmpty()) {
+            HealthMetricsCalculator.calculateGoalProjection(
+                weights = weightsDesc,
+                targetWeightKg = profile.targetWeightKg
+            )
+        } else {
+            null
+        }
+
+        val beforeAfterComparison = HealthMetricsCalculator.calculateBeforeAfterComparison(
+            profile = profile,
+            weights = weightsDesc,
+            measurements = measurementsDesc
+        )
+
         val weightChartPoints = HealthMetricsCalculator.buildWeightChartPoints(
             allEntries = weightsDesc,
             period = filters.period
@@ -183,8 +203,8 @@ class HomeViewModel(
             null
         }
 
-        // Atualiza o Widget da tela inicial respeitando o bloqueio biométrico
-        if (prefs.biometricLockEnabled) {
+        // Atualiza o Widget da tela inicial respeitando o bloqueio biométrico e o Modo Discreto
+        if (prefs.biometricLockEnabled || prefs.discreteModeEnabled) {
             widgetUpdater.update(
                 WidgetSnapshot(
                     weightLabel = "",
@@ -217,6 +237,7 @@ class HomeViewModel(
             userName = profile?.name.orEmpty(),
             weightUnit = prefs.weightUnit,
             lengthUnit = prefs.lengthUnit,
+            discreteModeEnabled = prefs.discreteModeEnabled,
             latestWeight = latestWeight,
             deltaFromPreviousKg = deltaKg,
             targetWeightKg = profile?.targetWeightKg,
@@ -226,6 +247,8 @@ class HomeViewModel(
             bodyFatMissingHint = bodyFatHint,
             monthlySummary = monthlySummary,
             goalProgress = goalProgress,
+            goalProjection = goalProjection,
+            beforeAfterComparison = beforeAfterComparison,
             selectedPeriod = filters.period,
             showMovingAverage = filters.showMovingAverage,
             weightChartPoints = weightChartPoints,
@@ -254,5 +277,10 @@ class HomeViewModel(
 
     fun onMeasurementTypeSelected(type: BodyMeasurementType) {
         filterState.value = filterState.value.copy(selectedMeasurementType = type)
+    }
+
+    fun onToggleDiscreteMode() {
+        val current = preferencesRepository.getPreferences().discreteModeEnabled
+        preferencesRepository.setDiscreteModeEnabled(!current)
     }
 }

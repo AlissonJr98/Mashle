@@ -50,6 +50,11 @@ class MultiplatformPreferencesRepository(
         _preferences.value = _preferences.value.copy(biometricLockEnabled = enabled)
     }
 
+    override fun setDiscreteModeEnabled(enabled: Boolean) {
+        settings.putBoolean(KEY_DISCRETE_MODE, enabled)
+        _preferences.value = _preferences.value.copy(discreteModeEnabled = enabled)
+    }
+
     override fun setReminderConfig(enabled: Boolean, hour: Int, minute: Int, daysOfWeek: Set<Int>) {
         val safeHour = hour.coerceIn(0, 23)
         val safeMinute = minute.coerceIn(0, 59)
@@ -108,6 +113,7 @@ class MultiplatformPreferencesRepository(
             lengthUnit = LengthUnit.entries.firstOrNull { it.name == lengthName } ?: LengthUnit.CM,
             onboardingCompleted = settings.getBoolean(KEY_ONBOARDING_COMPLETED, false),
             biometricLockEnabled = settings.getBoolean(KEY_BIOMETRIC_LOCK_ENABLED, false),
+            discreteModeEnabled = settings.getBoolean(KEY_DISCRETE_MODE, false),
             reminderEnabled = settings.getBoolean(KEY_REMINDER_ENABLED, false),
             reminderHour = settings.getInt(KEY_REMINDER_HOUR, 8).coerceIn(0, 23),
             reminderMinute = settings.getInt(KEY_REMINDER_MINUTE, 0).coerceIn(0, 59),
@@ -123,6 +129,7 @@ class MultiplatformPreferencesRepository(
         const val KEY_LENGTH_UNIT = "length_unit"
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         const val KEY_BIOMETRIC_LOCK_ENABLED = "biometric_lock_enabled"
+        const val KEY_DISCRETE_MODE = "discrete_mode_enabled"
         const val KEY_REMINDER_ENABLED = "reminder_enabled"
         const val KEY_REMINDER_HOUR = "reminder_hour"
         const val KEY_REMINDER_MINUTE = "reminder_minute"

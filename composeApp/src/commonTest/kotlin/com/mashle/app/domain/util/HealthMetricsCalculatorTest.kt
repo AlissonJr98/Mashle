@@ -2,6 +2,7 @@ package com.mashle.app.domain.util
 
 import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.Sex
+import com.mashle.app.domain.model.UserProfile
 import com.mashle.app.domain.model.WeightEntry
 import kotlin.math.abs
 import kotlin.test.Test
@@ -238,5 +239,84 @@ class HealthMetricsCalculatorTest {
         assertEquals(80.0, summary.previous30dAverageKg!!, 0.001)
         assertEquals(-3.0, summary.waistChangeCm!!, 0.001)
         assertEquals(3, summary.activeDaysCount)
+    }
+
+    @Test
+    fun calculaProjecaoDeMetaERitmoSemanal() {
+        val dayMs = 24L * 60L * 60L * 1000L
+        val now = 200L * dayMs
+
+        // Perda saudável: -0.5 kg por semana (80 -> 79 em 14 dias), meta 75 kg -> faltam 4 kg = ~56 dias
+        val healthyEntries = listOf(
+            WeightEntry(id = 1, weightKg = 80.0, recordedAtEpochMillis = now - 14 * dayMs),
+            WeightEntry(id = 2, weightKg = 79.5, recordedAtEpochMillis = now - 7 * dayMs),
+            WeightEntry(id = 3, weightKg = 79.0, recordedAtEpochMillis = now)
+        )
+        val onTrack = HealthMetricsCalculator.calculateGoalProjection(healthyEntries, targetWeightKg = 75.0, nowEpochMillis = now)
+        assertEquals(GoalPaceStatus.ON_TRACK, onTrack.paceStatus)
+        assertNotNull(onTrack.weeklyRateKg)
+        assertTrue(abs(onTrack.weeklyRateKg - (-0.5)) < 0.05)
+        assertNotNull(onTrack.estimatedDaysToGoal)
+        assertTrue(onTrack.estimatedDaysToGoal in 54..58)
+
+        // Platô (peso estável)
+        val flatEntries = listOf(
+            WeightEntry(id = 1, weightKg = 79.0, recordedAtEpochMillis = now - 14 * dayMs),
+            WeightEntry(id = 2, weightKg = 79.0, recordedAtEpochMillis = now)
+        )
+        assertEquals(
+            GoalPaceStatus.PLATEAU,
+            HealthMetricsCalculator.calculateGoalProjection(flatEntries, targetWeightKg = 75.0, nowEpochMillis = now).paceStatus
+        )
+
+        // Direção oposta
+        val awayEntries = listOf(
+            WeightEntry(id = 1, weightKg = 79.0, recordedAtEpochMillis = now - 7 * dayMs),
+            WeightEntry(id = 2, weightKg = 80.0, recordedAtEpochMillis = now)
+        )
+        assertEquals(
+            GoalPaceStatus.AWAY_FROM_GOAL,
+            HealthMetricsCalculator.calculateGoalProjection(awayEntries, targetWeightKg = 75.0, nowEpochMillis = now).paceStatus
+        )
+
+        // Ritmo acelerado (> 1.1 kg/sem)
+        val fastEntries = listOf(
+            WeightEntry(id = 1, weightKg = 82.0, recordedAtEpochMillis = now - 7 * dayMs),
+            WeightEntry(id = 2, weightKg = 80.0, recordedAtEpochMillis = now)
+        )
+        assertEquals(
+            GoalPaceStatus.TOO_FAST,
+            HealthMetricsCalculator.calculateGoalProjection(fastEntries, targetWeightKg = 75.0, nowEpochMillis = now).paceStatus
+        )
+    }
+
+    @Test
+    fun calculaComparativoDia1VsAgora() {
+        val dayMs = 24L * 60L * 60L * 1000L
+        val start = 100L * dayMs
+        val now = 130L * dayMs
+        val profile = UserProfile(
+            name = "Alisson",
+            birthDateIso = "1998-05-15",
+            sex = Sex.MALE,
+            heightCm = 175.0,
+            targetWeightKg = 72.0
+        )
+        val weights = listOf(
+            WeightEntry(id = 2, weightKg = 76.0, recordedAtEpochMillis = now),
+            WeightEntry(id = 1, weightKg = 80.0, recordedAtEpochMillis = start)
+        )
+        val measurements = listOf(
+            MeasurementEntry(id = 2, recordedAtEpochMillis = now, waistCm = 82.0, armCm = 36.0),
+            MeasurementEntry(id = 1, recordedAtEpochMillis = start, waistCm = 86.0, armCm = 35.0)
+        )
+
+        val comparison = HealthMetricsCalculator.calculateBeforeAfterComparison(profile, weights, measurements)
+        assertNotNull(comparison)
+        assertEquals(30, comparison.daysElapsed)
+        assertEquals(-4.0, comparison.weightDeltaKg!!, 0.001)
+        assertEquals(2, comparison.measurementDeltas.size)
+        val waistDelta = comparison.measurementDeltas.first { it.type == BodyMeasurementType.WAIST }
+        assertEquals(-4.0, waistDelta.deltaCm, 0.001)
     }
 }

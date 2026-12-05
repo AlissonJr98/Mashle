@@ -74,6 +74,7 @@ fun WeightEvolutionChart(
     weightUnit: WeightUnit,
     targetWeightKg: Double?,
     showTrendLine: Boolean,
+    hideExactValues: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val convertedPoints = remember(pointsAscending, weightUnit) {
@@ -95,6 +96,7 @@ fun WeightEvolutionChart(
         primaryLineColor = MaterialTheme.colorScheme.primary,
         secondaryLineColor = MashleCyan,
         trendLineColor = MashleAmber,
+        hideExactValues = hideExactValues,
         modifier = modifier
     )
 }
@@ -148,6 +150,7 @@ fun InteractiveEvolutionChart(
     primaryLineColor: Color,
     secondaryLineColor: Color,
     trendLineColor: Color,
+    hideExactValues: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     if (pointsAscending.isEmpty()) {
@@ -259,7 +262,7 @@ fun InteractiveEvolutionChart(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${UnitConverter.formatDecimal(pt.value, 1)} $unitSymbol",
+                                    text = if (hideExactValues) "••• $unitSymbol" else "${UnitConverter.formatDecimal(pt.value, 1)} $unitSymbol",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = primaryLineColor
@@ -276,7 +279,11 @@ fun InteractiveEvolutionChart(
                                                 .background(trendLineColor)
                                         )
                                         Text(
-                                            text = "Média 7d: ${UnitConverter.formatDecimal(pt.trendValue, 1)} $unitSymbol",
+                                            text = if (hideExactValues) {
+                                                "Média 7d: •••"
+                                            } else {
+                                                "Média 7d: ${UnitConverter.formatDecimal(pt.trendValue, 1)} $unitSymbol"
+                                            },
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -317,17 +324,17 @@ fun InteractiveEvolutionChart(
                 horizontalAlignment = Alignment.End
             ) {
                 Text(
-                    text = UnitConverter.formatDecimal(chartMax, 1),
+                    text = if (hideExactValues) "•••" else UnitConverter.formatDecimal(chartMax, 1),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = UnitConverter.formatDecimal(chartMid, 1),
+                    text = if (hideExactValues) "•••" else UnitConverter.formatDecimal(chartMid, 1),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = UnitConverter.formatDecimal(chartMin, 1),
+                    text = if (hideExactValues) "•••" else UnitConverter.formatDecimal(chartMin, 1),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

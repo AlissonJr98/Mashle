@@ -17,6 +17,7 @@ interface PreferencesRepository {
     fun setLengthUnit(unit: LengthUnit)
     fun setOnboardingCompleted(completed: Boolean)
     fun setBiometricLockEnabled(enabled: Boolean)
+    fun setDiscreteModeEnabled(enabled: Boolean)
     fun setReminderConfig(enabled: Boolean, hour: Int, minute: Int, daysOfWeek: Set<Int>)
     fun markAchievementsSeen(ids: Set<String>)
     fun clearAll()

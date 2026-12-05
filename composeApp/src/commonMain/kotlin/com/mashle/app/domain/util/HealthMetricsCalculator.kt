@@ -2,9 +2,11 @@ package com.mashle.app.domain.util
 
 import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.Sex
+import com.mashle.app.domain.model.UserProfile
 import com.mashle.app.domain.model.WeightEntry
 import kotlin.math.abs
 import kotlin.math.log10
+import kotlin.math.roundToInt
 
 /**
  * Classificações oficiais de IMC (Organização Mundial da Saúde).
@@ -82,6 +84,53 @@ data class GoalProgressResult(
     val progressFraction: Float,
     val isGoalReached: Boolean,
     val isLosingGoal: Boolean
+)
+
+/**
+ * Situação do ritmo semanal em relação à meta de peso.
+ */
+enum class GoalPaceStatus(val labelPtBr: String) {
+    REACHED("Meta atingida!"),
+    ON_TRACK("Ritmo saudável"),
+    TOO_FAST("Ritmo acelerado"),
+    PLATEAU("Ritmo estável (platô)"),
+    AWAY_FROM_GOAL("Direção oposta à meta"),
+    INSUFFICIENT_DATA("Coletando tendência")
+}
+
+/**
+ * Projeção inteligente de ritmo semanal e previsão estimada da data da meta.
+ */
+data class GoalProjectionResult(
+    val weeklyRateKg: Double?,
+    val estimatedDaysToGoal: Int?,
+    val estimatedTargetEpochMillis: Long?,
+    val paceStatus: GoalPaceStatus
+)
+
+/**
+ * Comparação de uma medida corporal específica entre o primeiro e o último registro.
+ */
+data class MeasurementDeltaItem(
+    val type: BodyMeasurementType,
+    val startCm: Double,
+    val currentCm: Double,
+    val deltaCm: Double
+)
+
+/**
+ * Comparativo geral "Dia 1 vs. Agora" (peso, IMC e medidas corporais).
+ */
+data class BeforeAfterComparison(
+    val startEpochMillis: Long,
+    val currentEpochMillis: Long,
+    val daysElapsed: Int,
+    val startWeightKg: Double?,
+    val currentWeightKg: Double?,
+    val weightDeltaKg: Double?,
+    val startBmi: Double?,
+    val currentBmi: Double?,
+    val measurementDeltas: List<MeasurementDeltaItem>
 )
 
 /**
@@ -428,5 +477,169 @@ object HealthMetricsCalculator {
             }
             .sortedBy { it.recordedAtEpochMillis }
             .toList()
+    }
+
+    /**
+     * Calcula o ritmo semanal real (via regressão linear sobre os registros recentes de até 28 dias)
+     * e estima quantos dias/data faltam para atingir [targetWeightKg].
+     */
+    fun calculateGoalProjection(
+        weights: List<WeightEntry>,
+        targetWeightKg: Double,
+        nowEpochMillis: Long = DateTimeUtils.nowEpochMillis()
+    ): GoalProjectionResult {
+        if (weights.isEmpty()) {
+            return GoalProjectionResult(null, null, null, GoalPaceStatus.INSUFFICIENT_DATA)
+        }
+        val ascending = weights.sortedBy { it.recordedAtEpochMillis }
+        val latest = ascending.last()
+        val diffToTarget = targetWeightKg - latest.weightKg
+
+        if (abs(diffToTarget) <= GOAL_TOLERANCE_KG) {
+            return GoalProjectionResult(
+                weeklyRateKg = 0.0,
+                estimatedDaysToGoal = 0,
+                estimatedTargetEpochMillis = nowEpochMillis,
+                paceStatus = GoalPaceStatus.REACHED
+            )
+        }
+
+        val cutoff28 = nowEpochMillis - (28L * MILLIS_PER_DAY)
+        val recent = ascending.filter { it.recordedAtEpochMillis >= cutoff28 }
+            .takeIf { it.size >= 2 }
+            ?: ascending.takeLast(4)
+
+        if (recent.size < 2) {
+            return GoalProjectionResult(null, null, null, GoalPaceStatus.INSUFFICIENT_DATA)
+        }
+
+        val spanDays = (recent.last().recordedAtEpochMillis - recent.first().recordedAtEpochMillis).toDouble() / MILLIS_PER_DAY.toDouble()
+        if (spanDays < 2.0) {
+            return GoalProjectionResult(null, null, null, GoalPaceStatus.INSUFFICIENT_DATA)
+        }
+
+        // Regressão linear (mínimos quadrados) em dias -> kg/dia para suavizar oscilações isoladas
+        val origin = recent.first().recordedAtEpochMillis
+        val xs = recent.map { (it.recordedAtEpochMillis - origin).toDouble() / MILLIS_PER_DAY.toDouble() }
+        val ys = recent.map { it.weightKg }
+        val meanX = xs.average()
+        val meanY = ys.average()
+
+        var numerator = 0.0
+        var denominator = 0.0
+        for (i in xs.indices) {
+            val dx = xs[i] - meanX
+            numerator += dx * (ys[i] - meanY)
+            denominator += dx * dx
+        }
+        if (denominator <= 0.0) {
+            return GoalProjectionResult(null, null, null, GoalPaceStatus.INSUFFICIENT_DATA)
+        }
+
+        val kgPerDay = numerator / denominator
+        val weeklyRateKg = kgPerDay * 7.0
+        val movingTowardGoal = (diffToTarget < 0 && kgPerDay < 0) || (diffToTarget > 0 && kgPerDay > 0)
+
+        if (abs(weeklyRateKg) < 0.05) {
+            return GoalProjectionResult(
+                weeklyRateKg = weeklyRateKg,
+                estimatedDaysToGoal = null,
+                estimatedTargetEpochMillis = null,
+                paceStatus = GoalPaceStatus.PLATEAU
+            )
+        }
+
+        if (!movingTowardGoal) {
+            return GoalProjectionResult(
+                weeklyRateKg = weeklyRateKg,
+                estimatedDaysToGoal = null,
+                estimatedTargetEpochMillis = null,
+                paceStatus = GoalPaceStatus.AWAY_FROM_GOAL
+            )
+        }
+
+        val rawDays = abs(diffToTarget / kgPerDay).roundToInt().coerceAtLeast(1)
+        val estimatedDays = rawDays.takeIf { it <= 730 }
+        val estimatedEpoch = estimatedDays?.let { nowEpochMillis + (it.toLong() * MILLIS_PER_DAY) }
+        val status = if (abs(weeklyRateKg) > 1.1) GoalPaceStatus.TOO_FAST else GoalPaceStatus.ON_TRACK
+
+        return GoalProjectionResult(
+            weeklyRateKg = weeklyRateKg,
+            estimatedDaysToGoal = estimatedDays,
+            estimatedTargetEpochMillis = estimatedEpoch,
+            paceStatus = status
+        )
+    }
+
+    /**
+     * Monta o comparativo "Dia 1 vs. Agora" usando o primeiro e o último registro de peso,
+     * IMC e cada medida corporal com pelo menos 2 lançamentos.
+     */
+    fun calculateBeforeAfterComparison(
+        profile: UserProfile?,
+        weights: List<WeightEntry>,
+        measurements: List<MeasurementEntry>
+    ): BeforeAfterComparison? {
+        val weightsAsc = weights.sortedBy { it.recordedAtEpochMillis }
+        val measurementsAsc = measurements.sortedBy { it.recordedAtEpochMillis }
+
+        val hasWeightComparison = weightsAsc.size >= 2
+        val measurementDeltas = BodyMeasurementType.entries.mapNotNull { type ->
+            val values = measurementsAsc.mapNotNull { entry ->
+                type.extractCm(entry)?.let { entry.recordedAtEpochMillis to it }
+            }
+            if (values.size < 2) return@mapNotNull null
+            val firstVal = values.first().second
+            val lastVal = values.last().second
+            MeasurementDeltaItem(
+                type = type,
+                startCm = firstVal,
+                currentCm = lastVal,
+                deltaCm = lastVal - firstVal
+            )
+        }
+
+        if (!hasWeightComparison && measurementDeltas.isEmpty()) return null
+
+        val allTimestamps = buildList {
+            if (hasWeightComparison) {
+                add(weightsAsc.first().recordedAtEpochMillis)
+                add(weightsAsc.last().recordedAtEpochMillis)
+            }
+            if (measurementsAsc.size >= 2) {
+                add(measurementsAsc.first().recordedAtEpochMillis)
+                add(measurementsAsc.last().recordedAtEpochMillis)
+            }
+        }
+        val startEpoch = allTimestamps.min()
+        val currentEpoch = allTimestamps.max()
+        val daysElapsed = ((currentEpoch - startEpoch) / MILLIS_PER_DAY).toInt().coerceAtLeast(0)
+
+        val startWeight = if (hasWeightComparison) weightsAsc.first().weightKg else null
+        val currentWeight = if (hasWeightComparison) weightsAsc.last().weightKg else null
+        val weightDelta = if (startWeight != null && currentWeight != null) currentWeight - startWeight else null
+
+        val startBmi = if (startWeight != null && profile != null) {
+            calculateBmi(startWeight, profile.heightCm)?.value
+        } else {
+            null
+        }
+        val currentBmi = if (currentWeight != null && profile != null) {
+            calculateBmi(currentWeight, profile.heightCm)?.value
+        } else {
+            null
+        }
+
+        return BeforeAfterComparison(
+            startEpochMillis = startEpoch,
+            currentEpochMillis = currentEpoch,
+            daysElapsed = daysElapsed,
+            startWeightKg = startWeight,
+            currentWeightKg = currentWeight,
+            weightDeltaKg = weightDelta,
+            startBmi = startBmi,
+            currentBmi = currentBmi,
+            measurementDeltas = measurementDeltas
+        )
     }
 }

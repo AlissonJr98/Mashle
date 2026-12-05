@@ -37,6 +37,7 @@ class PreferencesRepositoryTest {
         repository.setLengthUnit(LengthUnit.IN)
         repository.setOnboardingCompleted(true)
         repository.setBiometricLockEnabled(true)
+        repository.setDiscreteModeEnabled(true)
         repository.setReminderConfig(enabled = true, hour = 19, minute = 30, daysOfWeek = setOf(2, 4, 6))
         repository.markAchievementsSeen(setOf("FIRST_WEIGHT", "STREAK_7"))
 
@@ -47,6 +48,7 @@ class PreferencesRepositoryTest {
         assertEquals(LengthUnit.IN, reopened.lengthUnit)
         assertTrue(reopened.onboardingCompleted)
         assertTrue(reopened.biometricLockEnabled)
+        assertTrue(reopened.discreteModeEnabled)
         assertTrue(reopened.reminderEnabled)
         assertEquals(19, reopened.reminderHour)
         assertEquals(30, reopened.reminderMinute)

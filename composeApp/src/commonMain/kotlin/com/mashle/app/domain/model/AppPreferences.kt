@@ -12,6 +12,7 @@ data class AppPreferences(
     val lengthUnit: LengthUnit = LengthUnit.CM,
     val onboardingCompleted: Boolean = false,
     val biometricLockEnabled: Boolean = false,
+    val discreteModeEnabled: Boolean = false,
     val reminderEnabled: Boolean = false,
     val reminderHour: Int = 8,
     val reminderMinute: Int = 0,

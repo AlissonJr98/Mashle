@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
@@ -30,11 +31,15 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,11 +55,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.WeightUnit
+import com.mashle.app.domain.util.BeforeAfterComparison
 import com.mashle.app.domain.util.BodyFatResult
 import com.mashle.app.domain.util.BodyMeasurementType
 import com.mashle.app.domain.util.ChartPeriod
 import com.mashle.app.domain.util.DateTimeUtils
+import com.mashle.app.domain.util.GoalPaceStatus
 import com.mashle.app.domain.util.GoalProgressResult
+import com.mashle.app.domain.util.GoalProjectionResult
 import com.mashle.app.domain.util.MonthlySummary
 import com.mashle.app.domain.util.UnitConverter
 import com.mashle.app.domain.util.WaistHeightResult
@@ -96,25 +104,65 @@ fun HomeScreen(
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Cabeçalho com marca Mashle
+        // Cabeçalho com marca Mashle + botão de Modo Discreto (👁️)
         MashleFadeInItem(index = 0) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MashleLogoMark(size = 44.dp, cornerRadius = 13.dp)
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(
-                        text = if (state.userName.isNotBlank()) "Olá, ${state.userName}!" else "Mashle",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Acompanhe sua evolução corporal",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    MashleLogoMark(size = 44.dp, cornerRadius = 13.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = if (state.userName.isNotBlank()) "Olá, ${state.userName}!" else "Mashle",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = if (state.discreteModeEnabled) {
+                                "Modo discreto ativo — valores ocultos"
+                            } else {
+                                "Acompanhe sua evolução corporal"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = if (state.discreteModeEnabled) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                ) {
+                    IconButton(onClick = viewModel::onToggleDiscreteMode) {
+                        Icon(
+                            imageVector = if (state.discreteModeEnabled) {
+                                Icons.Filled.VisibilityOff
+                            } else {
+                                Icons.Filled.Visibility
+                            },
+                            contentDescription = if (state.discreteModeEnabled) {
+                                "Mostrar valores"
+                            } else {
+                                "Modo discreto (ocultar peso)"
+                            },
+                            tint = if (state.discreteModeEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -151,6 +199,17 @@ fun HomeScreen(
             MashleFadeInItem(index = 3) {
                 GoalProgressCard(
                     progress = progress,
+                    weightUnit = state.weightUnit,
+                    discreteMode = state.discreteModeEnabled
+                )
+            }
+        }
+
+        // Cartão de Ritmo Semanal & Previsão da Meta
+        state.goalProjection?.let { projection ->
+            MashleFadeInItem(index = 3) {
+                GoalProjectionCard(
+                    projection = projection,
                     weightUnit = state.weightUnit
                 )
             }
@@ -175,9 +234,11 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = state.latestTrendKg?.let { trend ->
-                                    "Tendência 7d: ${UnitConverter.formatWeight(trend, state.weightUnit)}"
-                                } ?: "Curva histórica no período",
+                                text = when {
+                                    state.discreteModeEnabled -> "Tendência 7d: ••• ${state.weightUnit.symbol}"
+                                    state.latestTrendKg != null -> "Tendência 7d: ${UnitConverter.formatWeight(state.latestTrendKg!!, state.weightUnit)}"
+                                    else -> "Curva histórica no período"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -238,16 +299,34 @@ fun HomeScreen(
                     pointsAscending = state.weightChartPoints,
                     weightUnit = state.weightUnit,
                     targetWeightKg = state.targetWeightKg,
-                    showTrendLine = state.showMovingAverage
+                    showTrendLine = state.showMovingAverage,
+                    hideExactValues = state.discreteModeEnabled
                 )
 
                 if (state.targetWeightKg != null && state.weightChartPoints.isNotEmpty()) {
+                    val goalDisplay = if (state.discreteModeEnabled) {
+                        "••• ${state.weightUnit.symbol}"
+                    } else {
+                        UnitConverter.formatWeight(state.targetWeightKg!!, state.weightUnit)
+                    }
                     Text(
-                        text = "Linha tracejada indica sua meta (${UnitConverter.formatWeight(state.targetWeightKg!!, state.weightUnit)}) quando está na faixa do gráfico.",
+                        text = "Linha tracejada indica sua meta ($goalDisplay) quando está na faixa do gráfico.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+        }
+
+        // Cartão "Dia 1 vs. Agora" (Comparativo desde o início)
+        state.beforeAfterComparison?.let { comparison ->
+            MashleFadeInItem(index = 5) {
+                BeforeAfterCard(
+                    comparison = comparison,
+                    weightUnit = state.weightUnit,
+                    lengthUnit = state.lengthUnit,
+                    discreteMode = state.discreteModeEnabled
+                )
             }
         }
 
@@ -280,7 +359,8 @@ fun HomeScreen(
                 MonthlySummaryCard(
                     summary = summary,
                     weightUnit = state.weightUnit,
-                    lengthUnit = state.lengthUnit
+                    lengthUnit = state.lengthUnit,
+                    discreteMode = state.discreteModeEnabled
                 )
             }
         }
@@ -460,7 +540,8 @@ private fun BodyCompositionCard(
 private fun MonthlySummaryCard(
     summary: MonthlySummary,
     weightUnit: WeightUnit,
-    lengthUnit: LengthUnit
+    lengthUnit: LengthUnit,
+    discreteMode: Boolean
 ) {
     MashleCard {
         Row(
@@ -510,17 +591,17 @@ private fun MonthlySummaryCard(
             ) {
                 SummaryStatTile(
                     label = "Média 30d",
-                    value = UnitConverter.formatWeight(summary.averageWeightKg, weightUnit),
+                    value = if (discreteMode) "••• ${weightUnit.symbol}" else UnitConverter.formatWeight(summary.averageWeightKg, weightUnit),
                     modifier = Modifier.weight(1f)
                 )
                 SummaryStatTile(
                     label = "Menor peso",
-                    value = summary.minWeightKg?.let { UnitConverter.formatWeight(it, weightUnit) } ?: "-",
+                    value = if (discreteMode) "••• ${weightUnit.symbol}" else (summary.minWeightKg?.let { UnitConverter.formatWeight(it, weightUnit) } ?: "-"),
                     modifier = Modifier.weight(1f)
                 )
                 SummaryStatTile(
                     label = "Maior peso",
-                    value = summary.maxWeightKg?.let { UnitConverter.formatWeight(it, weightUnit) } ?: "-",
+                    value = if (discreteMode) "••• ${weightUnit.symbol}" else (summary.maxWeightKg?.let { UnitConverter.formatWeight(it, weightUnit) } ?: "-"),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -706,7 +787,11 @@ private fun CurrentWeightAndBmiHeroCard(state: HomeUiState) {
                     color = MashleNeonMint
                 )
                 Text(
-                    text = UnitConverter.formatWeight(latest.weightKg, state.weightUnit),
+                    text = if (state.discreteModeEnabled) {
+                        "••• ${state.weightUnit.symbol}"
+                    } else {
+                        UnitConverter.formatWeight(latest.weightKg, state.weightUnit)
+                    },
                     style = MaterialTheme.typography.displaySmall,
                     color = Color.White
                 )
@@ -785,7 +870,8 @@ private fun CurrentWeightAndBmiHeroCard(state: HomeUiState) {
 @Composable
 private fun GoalProgressCard(
     progress: GoalProgressResult,
-    weightUnit: WeightUnit
+    weightUnit: WeightUnit,
+    discreteMode: Boolean
 ) {
     val targetPercent = (progress.progressFraction * 100f).toInt().coerceIn(0, 100)
     val animatedPercent by animateIntAsState(
@@ -793,8 +879,8 @@ private fun GoalProgressCard(
         animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
         label = "goal_percent"
     )
-    val targetStr = UnitConverter.formatWeight(progress.targetWeightKg, weightUnit)
-    val remainingStr = UnitConverter.formatWeight(progress.remainingKg, weightUnit)
+    val targetStr = if (discreteMode) "••• ${weightUnit.symbol}" else UnitConverter.formatWeight(progress.targetWeightKg, weightUnit)
+    val remainingStr = if (discreteMode) "••• ${weightUnit.symbol}" else UnitConverter.formatWeight(progress.remainingKg, weightUnit)
 
     MashleCard {
         Row(
@@ -850,6 +936,194 @@ private fun GoalProgressCard(
                 MaterialTheme.colorScheme.onSurface
             }
         )
+    }
+}
+
+@Composable
+private fun GoalProjectionCard(
+    projection: GoalProjectionResult,
+    weightUnit: WeightUnit
+) {
+    val badgeBg = when (projection.paceStatus) {
+        GoalPaceStatus.REACHED, GoalPaceStatus.ON_TRACK -> MaterialTheme.colorScheme.primaryContainer
+        GoalPaceStatus.TOO_FAST, GoalPaceStatus.PLATEAU -> MashleAmber.copy(alpha = 0.20f)
+        GoalPaceStatus.AWAY_FROM_GOAL -> MaterialTheme.colorScheme.errorContainer
+        GoalPaceStatus.INSUFFICIENT_DATA -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val badgeFg = when (projection.paceStatus) {
+        GoalPaceStatus.REACHED, GoalPaceStatus.ON_TRACK -> MaterialTheme.colorScheme.onPrimaryContainer
+        GoalPaceStatus.TOO_FAST, GoalPaceStatus.PLATEAU -> MaterialTheme.colorScheme.onSurface
+        GoalPaceStatus.AWAY_FROM_GOAL -> MaterialTheme.colorScheme.onErrorContainer
+        GoalPaceStatus.INSUFFICIENT_DATA -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    MashleCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                MashleIconBadge(icon = Icons.Filled.Speed)
+                Column {
+                    Text(
+                        text = "Ritmo e previsão da meta",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    val paceLine = projection.weeklyRateKg?.let { rateKg ->
+                        val sign = if (rateKg > 0.01) "+" else if (rateKg < -0.01) "-" else ""
+                        val formatted = UnitConverter.formatWeight(abs(rateKg), weightUnit)
+                        "Média: $sign$formatted / semana"
+                    } ?: "Registre em dias diferentes para calcular"
+                    Text(
+                        text = paceLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = badgeBg
+            ) {
+                Text(
+                    text = projection.paceStatus.labelPtBr,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = badgeFg,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+
+        val insightText = when (projection.paceStatus) {
+            GoalPaceStatus.REACHED ->
+                "Você chegou na sua meta! Continue registrando para manter seu resultado."
+            GoalPaceStatus.ON_TRACK -> {
+                val dateLabel = projection.estimatedTargetEpochMillis?.let { DateTimeUtils.formatDateBr(it) }
+                val days = projection.estimatedDaysToGoal
+                if (dateLabel != null && days != null) {
+                    "No ritmo atual, previsão estimada para $dateLabel (cerca de $days dias)."
+                } else {
+                    "Você está indo na direção certa com um ritmo constante."
+                }
+            }
+            GoalPaceStatus.TOO_FAST -> {
+                val dateLabel = projection.estimatedTargetEpochMillis?.let { DateTimeUtils.formatDateBr(it) }
+                val extra = dateLabel?.let { " Previsão estimada: $it." }.orEmpty()
+                "Seu ritmo está bem acelerado.$extra Prefira mudanças sustentáveis para preservar massa magra e saúde."
+            }
+            GoalPaceStatus.PLATEAU ->
+                "Seu peso ficou estável nas últimas semanas. Oscilações pequenas e platôs fazem parte da jornada!"
+            GoalPaceStatus.AWAY_FROM_GOAL ->
+                "A tendência recente está se afastando da meta — vale revisar rotina, sono e hidratação."
+            GoalPaceStatus.INSUFFICIENT_DATA ->
+                "Com pelo menos 2 registros separados por alguns dias, o Mashle calcula seu ritmo semanal e a previsão de data."
+        }
+
+        Text(
+            text = insightText,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BeforeAfterCard(
+    comparison: BeforeAfterComparison,
+    weightUnit: WeightUnit,
+    lengthUnit: LengthUnit,
+    discreteMode: Boolean
+) {
+    MashleCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MashleIconBadge(icon = Icons.AutoMirrored.Filled.CompareArrows)
+                Column {
+                    Text(
+                        text = "Dia 1 vs. Agora",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = "${DateTimeUtils.formatShortDateBr(comparison.startEpochMillis)} → ${DateTimeUtils.formatShortDateBr(comparison.currentEpochMillis)} (${comparison.daysElapsed} dia(s))",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        if (comparison.startWeightKg != null && comparison.currentWeightKg != null && comparison.weightDeltaKg != null) {
+            val deltaSign = if (comparison.weightDeltaKg > 0.01) "+" else if (comparison.weightDeltaKg < -0.01) "-" else ""
+            val deltaFormatted = UnitConverter.formatWeight(abs(comparison.weightDeltaKg), weightUnit)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SummaryStatTile(
+                    label = "Dia 1",
+                    value = if (discreteMode) "••• ${weightUnit.symbol}" else UnitConverter.formatWeight(comparison.startWeightKg, weightUnit),
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryStatTile(
+                    label = "Agora",
+                    value = if (discreteMode) "••• ${weightUnit.symbol}" else UnitConverter.formatWeight(comparison.currentWeightKg, weightUnit),
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryStatTile(
+                    label = "Total",
+                    value = if (deltaSign.isEmpty()) "0,0 ${weightUnit.symbol}" else "$deltaSign$deltaFormatted",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        if (comparison.startBmi != null && comparison.currentBmi != null) {
+            Text(
+                text = "IMC: ${UnitConverter.formatDecimal(comparison.startBmi, 1)} → ${UnitConverter.formatDecimal(comparison.currentBmi, 1)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        if (comparison.measurementDeltas.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                comparison.measurementDeltas.forEach { item ->
+                    val sign = if (item.deltaCm > 0.05) "+" else if (item.deltaCm < -0.05) "-" else ""
+                    val fmt = UnitConverter.formatLength(abs(item.deltaCm), lengthUnit)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    ) {
+                        Text(
+                            text = "${item.type.labelPtBr}: ${if (sign.isEmpty()) "0,0 ${lengthUnit.symbol}" else "$sign$fmt"}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
