@@ -5,6 +5,7 @@ import com.mashle.app.data.local.IosDatabaseDriverFactory
 import com.mashle.app.data.repository.IosAuthRepository
 import com.mashle.app.data.repository.IosCloudSyncRepository
 import com.mashle.app.data.repository.IosFriendsRepository
+import com.mashle.app.data.repository.IosProgressPhotoRepository
 import com.mashle.app.data.repository.IosSocialProfileRepository
 import com.mashle.app.domain.export.ReportExporter
 import com.mashle.app.domain.export.ShareCardExporter
@@ -12,6 +13,7 @@ import com.mashle.app.domain.reminder.ReminderScheduler
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.FriendsRepository
+import com.mashle.app.domain.repository.ProgressPhotoRepository
 import com.mashle.app.domain.repository.SocialProfileRepository
 import com.mashle.app.domain.widget.WidgetUpdater
 import com.mashle.app.export.IosReportExporter
@@ -66,5 +68,9 @@ actual fun platformModule(): Module = module {
 
     single<WidgetUpdater> {
         IosWidgetUpdater()
+    }
+
+    single<ProgressPhotoRepository> {
+        IosProgressPhotoRepository()
     }
 }

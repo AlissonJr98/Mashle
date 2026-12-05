@@ -5,12 +5,17 @@
 # Mantém números de linha nos rastreamentos de erro sem expor nomes de variáveis locais
 -keepattributes SourceFile,LineNumberTable
 
-# Mantém as classes @Serializable de rotas do Navigation Compose após ofuscação R8
+# Mantém as classes @Serializable de rotas do Navigation Compose e modelos locais após ofuscação R8
 -keepclassmembers class com.mashle.app.ui.navigation.** {
     *** Companion;
     *** serializer();
 }
 -keep class com.mashle.app.ui.navigation.**$$serializer { *; }
+-keepclassmembers class com.mashle.app.domain.model.ProgressPhoto {
+    *** Companion;
+    *** serializer();
+}
+-keep class com.mashle.app.domain.model.ProgressPhoto$$serializer { *; }
 
 # Mantém as classes JNI nativas do SQLCipher para Android
 -keep class net.zetetic.** { *; }

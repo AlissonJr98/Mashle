@@ -7,12 +7,14 @@ import com.mashle.app.data.repository.FirebaseAuthRepository
 import com.mashle.app.data.repository.FirestoreCloudSyncRepository
 import com.mashle.app.data.repository.FirestoreFriendsRepository
 import com.mashle.app.data.repository.FirestoreSocialProfileRepository
+import com.mashle.app.data.repository.LocalProgressPhotoRepository
 import com.mashle.app.domain.export.ReportExporter
 import com.mashle.app.domain.export.ShareCardExporter
 import com.mashle.app.domain.reminder.ReminderScheduler
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.FriendsRepository
+import com.mashle.app.domain.repository.ProgressPhotoRepository
 import com.mashle.app.domain.repository.SocialProfileRepository
 import com.mashle.app.domain.widget.WidgetUpdater
 import com.mashle.app.export.AndroidReportExporter
@@ -87,5 +89,9 @@ actual fun platformModule(): Module = module {
 
     single<WidgetUpdater> {
         AndroidWidgetUpdater(context = get())
+    }
+
+    single<ProgressPhotoRepository> {
+        LocalProgressPhotoRepository(context = get())
     }
 }

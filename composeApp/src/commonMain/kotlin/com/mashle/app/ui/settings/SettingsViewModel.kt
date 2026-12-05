@@ -18,6 +18,7 @@ import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
+import com.mashle.app.domain.repository.ProgressPhotoRepository
 import com.mashle.app.domain.repository.SyncStatus
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
@@ -122,7 +123,8 @@ class SettingsViewModel(
     private val measurementRepository: MeasurementRepository,
     private val reportExporter: ReportExporter,
     private val reminderScheduler: ReminderScheduler,
-    private val widgetUpdater: WidgetUpdater
+    private val widgetUpdater: WidgetUpdater,
+    private val progressPhotoRepository: ProgressPhotoRepository
 ) : ViewModel() {
 
     private val dialogState = MutableStateFlow(SettingsDialogState())
@@ -301,6 +303,7 @@ class SettingsViewModel(
             cloudSyncRepository.syncAll()
             reminderScheduler.cancel()
             widgetUpdater.clear()
+            progressPhotoRepository.deleteAll()
             weightRepository.deleteAll()
             measurementRepository.deleteAll()
             userProfileRepository.deleteProfile()
@@ -603,6 +606,7 @@ class SettingsViewModel(
                 cloudSyncRepository.clearCloudPrivateData()
                 reminderScheduler.cancel()
                 widgetUpdater.clear()
+                progressPhotoRepository.deleteAll()
                 weightRepository.deleteAll()
                 measurementRepository.deleteAll()
                 userProfileRepository.deleteProfile()
@@ -659,6 +663,7 @@ class SettingsViewModel(
                 AuthResult.AccountDeleted -> {
                     reminderScheduler.cancel()
                     widgetUpdater.clear()
+                    progressPhotoRepository.deleteAll()
                     weightRepository.deleteAll()
                     measurementRepository.deleteAll()
                     userProfileRepository.deleteProfile()

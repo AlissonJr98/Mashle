@@ -51,4 +51,8 @@ sealed interface MashleRoute {
      */
     @Serializable
     data class AddMeasurement(val entryId: Long? = null) : MashleRoute
+
+    /** Galeria 100% local e privada de fotos de progresso + comparador Antes × Depois. */
+    @Serializable
+    data object ProgressPhotos : MashleRoute
 }

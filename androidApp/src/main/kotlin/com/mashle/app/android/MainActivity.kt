@@ -14,6 +14,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.mashle.app.App
 import com.mashle.app.android.export.AndroidCsvFilePickerController
+import com.mashle.app.android.media.AndroidPhotoPickerController
 import com.mashle.app.android.reminder.AndroidNotificationPermissionController
 import com.mashle.app.android.security.AndroidBiometricAuthController
 import com.mashle.app.android.security.AndroidGoogleSignInController
@@ -41,6 +42,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var googleSignInController: AndroidGoogleSignInController
     private lateinit var notificationPermissionController: AndroidNotificationPermissionController
     private lateinit var csvFilePickerController: AndroidCsvFilePickerController
+    private lateinit var photoPickerController: AndroidPhotoPickerController
 
     private var isAppLocked by mutableStateOf(false)
     private var lockErrorMessage by mutableStateOf<String?>(null)
@@ -61,6 +63,7 @@ class MainActivity : AppCompatActivity() {
         googleSignInController = AndroidGoogleSignInController(this)
         notificationPermissionController = AndroidNotificationPermissionController(this)
         csvFilePickerController = AndroidCsvFilePickerController(this)
+        photoPickerController = AndroidPhotoPickerController(this)
         biometricLockEnabled = preferencesRepository.getPreferences().biometricLockEnabled
         applyWindowSecurityFlag(biometricLockEnabled)
 
@@ -86,6 +89,7 @@ class MainActivity : AppCompatActivity() {
                 googleSignInController = googleSignInController,
                 notificationPermissionController = notificationPermissionController,
                 csvFilePickerController = csvFilePickerController,
+                photoPickerController = photoPickerController,
                 openAddWeightTrigger = openAddWeightTrigger,
                 isLocked = isAppLocked,
                 lockErrorMessage = lockErrorMessage,

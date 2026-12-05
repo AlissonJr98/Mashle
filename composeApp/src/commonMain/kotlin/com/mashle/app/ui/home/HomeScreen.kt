@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Straighten
@@ -95,6 +96,7 @@ import kotlin.math.abs
 fun HomeScreen(
     onAddWeightClick: () -> Unit,
     onAddMeasurementClick: () -> Unit,
+    onOpenProgressPhotosClick: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -382,6 +384,36 @@ fun HomeScreen(
                 entry = state.latestMeasurement,
                 lengthUnit = state.lengthUnit
             )
+        }
+
+        // Cartão de acesso às Fotos de Progresso 100% locais e privadas
+        MashleFadeInItem(index = 9) {
+            MashleCard {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MashleIconBadge(icon = Icons.Filled.PhotoLibrary)
+                    Column {
+                        Text(
+                            text = "Fotos de progresso privadas",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "100% locais no aparelho • Comparador Antes × Depois",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                MashleSecondaryButton(
+                    text = "Abrir galeria privada",
+                    icon = Icons.Filled.PhotoLibrary,
+                    onClick = onOpenProgressPhotosClick,
+                    height = 46.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))

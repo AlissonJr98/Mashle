@@ -85,7 +85,7 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 - [x] **Etapa 22:** Ritmo semanal e previsão da meta, comparativo "Dia 1 vs. Agora" e Modo Discreto (`👁️`)
 - [x] **Etapa 23:** Tags rápidas no registro de peso, mini-tracker de hidratação (água) e Splash Screen oficial Android 12+
 - [x] **Etapa 24:** Edição completa do perfil físico e importação de backup CSV
-- [ ] **Etapa 25:** Fotos de progresso 100% locais e privadas com comparador Antes × Depois (slider)
+- [x] **Etapa 25:** Fotos de progresso 100% locais e privadas com comparador Antes × Depois (slider)
 - [ ] **Etapa 26:** Integração Android Health Connect (balanças inteligentes) e validação final v4.0
 
 ---

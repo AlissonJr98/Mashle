@@ -52,6 +52,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.mashle.app.domain.export.CsvFilePickerController
 import com.mashle.app.domain.export.UnavailableCsvFilePickerController
+import com.mashle.app.domain.media.PhotoPickerController
+import com.mashle.app.domain.media.UnavailablePhotoPickerController
 import com.mashle.app.domain.reminder.GrantedNotificationPermissionController
 import com.mashle.app.domain.reminder.NotificationPermissionController
 import com.mashle.app.domain.security.BiometricAuthController
@@ -64,6 +66,7 @@ import com.mashle.app.ui.history.HistoryScreen
 import com.mashle.app.ui.home.HomeScreen
 import com.mashle.app.ui.measurement.MeasurementEntryScreen
 import com.mashle.app.ui.onboarding.OnboardingScreen
+import com.mashle.app.ui.photos.ProgressPhotosScreen
 import com.mashle.app.ui.profile.ProfileScreen
 import com.mashle.app.ui.settings.SettingsScreen
 import com.mashle.app.ui.weight.WeightEntryScreen
@@ -120,7 +123,8 @@ fun MashleNavHost(
     biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController,
     googleSignInController: GoogleSignInController = UnavailableGoogleSignInController,
     notificationPermissionController: NotificationPermissionController = GrantedNotificationPermissionController,
-    csvFilePickerController: CsvFilePickerController = UnavailableCsvFilePickerController
+    csvFilePickerController: CsvFilePickerController = UnavailableCsvFilePickerController,
+    photoPickerController: PhotoPickerController = UnavailablePhotoPickerController
 ) {
     val navController = rememberNavController()
 
@@ -284,6 +288,9 @@ fun MashleNavHost(
                     },
                     onAddMeasurementClick = {
                         navController.navigate(MashleRoute.AddMeasurement())
+                    },
+                    onOpenProgressPhotosClick = {
+                        navController.navigate(MashleRoute.ProgressPhotos)
                     }
                 )
             }
@@ -361,6 +368,13 @@ fun MashleNavHost(
                 val route = entry.toRoute<MashleRoute.AddMeasurement>()
                 MeasurementEntryScreen(
                     entryId = route.entryId,
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
+
+            composable<MashleRoute.ProgressPhotos> {
+                ProgressPhotosScreen(
+                    photoPickerController = photoPickerController,
                     onBackClick = { navController.popBackStack() }
                 )
             }
