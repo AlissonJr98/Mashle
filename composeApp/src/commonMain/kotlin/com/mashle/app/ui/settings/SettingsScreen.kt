@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -55,10 +56,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mashle.app.domain.export.CsvFilePickerController
+import com.mashle.app.domain.export.UnavailableCsvFilePickerController
 import com.mashle.app.domain.model.LengthUnit
+import com.mashle.app.domain.model.Sex
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.WeightUnit
 import com.mashle.app.domain.reminder.GrantedNotificationPermissionController
@@ -68,6 +73,7 @@ import com.mashle.app.domain.repository.SyncStatus
 import com.mashle.app.domain.security.BiometricAuthController
 import com.mashle.app.domain.security.UnavailableBiometricAuthController
 import com.mashle.app.domain.util.DateTimeUtils
+import com.mashle.app.domain.util.InputValidator
 import com.mashle.app.domain.util.UnitConverter
 import com.mashle.app.ui.components.MashleCard
 import com.mashle.app.ui.components.MashleDangerButton
@@ -96,6 +102,7 @@ fun SettingsScreen(
     onAccountDeleted: () -> Unit = {},
     biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController,
     notificationPermissionController: NotificationPermissionController = GrantedNotificationPermissionController,
+    csvFilePickerController: CsvFilePickerController = UnavailableCsvFilePickerController,
     viewModel: SettingsViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -239,7 +246,7 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = profile.name,
+                                text = "${profile.name} • ${profile.sex.labelPtBr} • ${InputValidator.formatIsoDateToBr(profile.birthDateIso)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -290,9 +297,9 @@ fun SettingsScreen(
                     }
 
                     MashleSecondaryButton(
-                        text = "Editar meta de peso",
+                        text = "Editar perfil e meta",
                         icon = Icons.Filled.Edit,
-                        onClick = viewModel::onOpenEditGoalDialog,
+                        onClick = viewModel::onOpenEditProfileDialog,
                         height = 46.dp,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -670,12 +677,26 @@ fun SettingsScreen(
                     MashleSecondaryButton(
                         text = "Planilha CSV",
                         icon = Icons.Filled.TableChart,
-                        enabled = !state.isExporting,
+                        enabled = !state.isExporting && !state.isImportingCsv,
                         onClick = viewModel::onExportCsvClick,
                         height = 46.dp,
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                MashleSecondaryButton(
+                    text = if (state.isImportingCsv) "Importando CSV..." else "Importar backup CSV",
+                    icon = Icons.Filled.UploadFile,
+                    enabled = !state.isExporting && !state.isImportingCsv,
+                    onClick = {
+                        csvFilePickerController.pickCsvFile(
+                            onContentLoaded = viewModel::onImportCsvContent,
+                            onError = viewModel::onImportCsvError
+                        )
+                    },
+                    height = 46.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
@@ -749,44 +770,117 @@ fun SettingsScreen(
         )
     }
 
-    // Diálogo para editar meta de peso
-    if (state.showEditGoalDialog) {
-        val unitSymbol = state.preferences.weightUnit.symbol
+    // Diálogo completo para editar perfil físico e meta de peso
+    if (state.showEditProfileDialog) {
+        val weightSymbol = state.preferences.weightUnit.symbol
+        val lengthSymbol = state.preferences.lengthUnit.symbol
         AlertDialog(
-            onDismissRequest = viewModel::onDismissEditGoalDialog,
-            title = { Text("Editar meta de peso") },
+            onDismissRequest = viewModel::onDismissEditProfileDialog,
+            title = { Text("Editar perfil e meta") },
             text = {
-                OutlinedTextField(
-                    value = state.goalInput,
-                    onValueChange = viewModel::onGoalInputChange,
-                    label = { Text("Nova meta ($unitSymbol)") },
-                    suffix = { Text(unitSymbol) },
-                    isError = state.goalError != null,
-                    supportingText = state.goalError?.let { { Text(it) } },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal,
-                        imeAction = ImeAction.Done
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = state.nameInput,
+                        onValueChange = viewModel::onProfileNameChange,
+                        label = { Text("Seu nome") },
+                        isError = state.nameError != null,
+                        supportingText = state.nameError?.let { { Text(it) } },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = state.birthDateInput,
+                        onValueChange = viewModel::onProfileBirthDateChange,
+                        label = { Text("Data de nascimento") },
+                        placeholder = { Text("DD/MM/AAAA") },
+                        isError = state.birthDateError != null,
+                        supportingText = state.birthDateError?.let { { Text(it) } },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Sexo",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Sex.entries.forEach { sexOption ->
+                                FilterChip(
+                                    selected = state.sexInput == sexOption,
+                                    onClick = { viewModel.onProfileSexChange(sexOption) },
+                                    label = { Text(sexOption.labelPtBr) },
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = state.heightInput,
+                        onValueChange = viewModel::onProfileHeightChange,
+                        label = { Text("Altura ($lengthSymbol)") },
+                        suffix = { Text(lengthSymbol) },
+                        isError = state.heightError != null,
+                        supportingText = state.heightError?.let { { Text(it) } },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = state.goalInput,
+                        onValueChange = viewModel::onGoalInputChange,
+                        label = { Text("Meta de peso ($weightSymbol)") },
+                        suffix = { Text(weightSymbol) },
+                        isError = state.goalError != null,
+                        supportingText = state.goalError?.let { { Text(it) } },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Done
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
-                    enabled = !state.isSavingGoal,
-                    onClick = viewModel::onSaveGoal
+                    enabled = !state.isSavingProfile,
+                    onClick = viewModel::onSaveProfileDetails
                 ) {
                     Text(
-                        text = if (state.isSavingGoal) "Salvando..." else "Salvar",
+                        text = if (state.isSavingProfile) "Salvando..." else "Salvar",
                         fontWeight = FontWeight.Bold
                     )
                 }
             },
             dismissButton = {
                 TextButton(
-                    enabled = !state.isSavingGoal,
-                    onClick = viewModel::onDismissEditGoalDialog
+                    enabled = !state.isSavingProfile,
+                    onClick = viewModel::onDismissEditProfileDialog
                 ) {
                     Text("Cancelar")
                 }

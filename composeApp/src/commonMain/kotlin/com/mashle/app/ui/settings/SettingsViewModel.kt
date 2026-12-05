@@ -8,6 +8,7 @@ import com.mashle.app.domain.model.AppPreferences
 import com.mashle.app.domain.model.AuthResult
 import com.mashle.app.domain.model.AuthUser
 import com.mashle.app.domain.model.LengthUnit
+import com.mashle.app.domain.model.Sex
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.UserProfile
 import com.mashle.app.domain.model.WeightUnit
@@ -20,12 +21,18 @@ import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.SyncStatus
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
+import com.mashle.app.domain.util.CsvImporter
+import com.mashle.app.domain.util.DateTimeUtils
 import com.mashle.app.domain.util.InputValidator
 import com.mashle.app.domain.util.ReportFormatter
 import com.mashle.app.domain.util.UnitConverter
 import com.mashle.app.domain.util.ValidationResult
 import com.mashle.app.domain.widget.WidgetSnapshot
 import com.mashle.app.domain.widget.WidgetUpdater
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.math.abs
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,10 +53,17 @@ data class SettingsUiState(
     val authUser: AuthUser? = null,
     val userProfile: UserProfile? = null,
     val syncStatus: SyncStatus = SyncStatus.Idle,
-    val showEditGoalDialog: Boolean = false,
+    val showEditProfileDialog: Boolean = false,
+    val nameInput: String = "",
+    val birthDateInput: String = "",
+    val sexInput: Sex = Sex.OTHER,
+    val heightInput: String = "",
     val goalInput: String = "",
+    val nameError: String? = null,
+    val birthDateError: String? = null,
+    val heightError: String? = null,
     val goalError: String? = null,
-    val isSavingGoal: Boolean = false,
+    val isSavingProfile: Boolean = false,
     val showSignOutDialog: Boolean = false,
     val signedOut: Boolean = false,
     val resetStep: ResetConfirmationStep = ResetConfirmationStep.NONE,
@@ -59,15 +73,23 @@ data class SettingsUiState(
     val isDeletingAccount: Boolean = false,
     val accountDeleted: Boolean = false,
     val isExporting: Boolean = false,
+    val isImportingCsv: Boolean = false,
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
 
 private data class SettingsDialogState(
-    val showEditGoalDialog: Boolean = false,
+    val showEditProfileDialog: Boolean = false,
+    val nameInput: String = "",
+    val birthDateInput: String = "",
+    val sexInput: Sex = Sex.OTHER,
+    val heightInput: String = "",
     val goalInput: String = "",
+    val nameError: String? = null,
+    val birthDateError: String? = null,
+    val heightError: String? = null,
     val goalError: String? = null,
-    val isSavingGoal: Boolean = false,
+    val isSavingProfile: Boolean = false,
     val showSignOutDialog: Boolean = false,
     val signedOut: Boolean = false,
     val resetStep: ResetConfirmationStep = ResetConfirmationStep.NONE,
@@ -77,6 +99,7 @@ private data class SettingsDialogState(
     val isDeletingAccount: Boolean = false,
     val accountDeleted: Boolean = false,
     val isExporting: Boolean = false,
+    val isImportingCsv: Boolean = false,
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -116,10 +139,17 @@ class SettingsViewModel(
             authUser = authUser,
             userProfile = profile,
             syncStatus = syncStatus,
-            showEditGoalDialog = dialog.showEditGoalDialog,
+            showEditProfileDialog = dialog.showEditProfileDialog,
+            nameInput = dialog.nameInput,
+            birthDateInput = dialog.birthDateInput,
+            sexInput = dialog.sexInput,
+            heightInput = dialog.heightInput,
             goalInput = dialog.goalInput,
+            nameError = dialog.nameError,
+            birthDateError = dialog.birthDateError,
+            heightError = dialog.heightError,
             goalError = dialog.goalError,
-            isSavingGoal = dialog.isSavingGoal,
+            isSavingProfile = dialog.isSavingProfile,
             showSignOutDialog = dialog.showSignOutDialog,
             signedOut = dialog.signedOut,
             resetStep = dialog.resetStep,
@@ -129,6 +159,7 @@ class SettingsViewModel(
             isDeletingAccount = dialog.isDeletingAccount,
             accountDeleted = dialog.accountDeleted,
             isExporting = dialog.isExporting,
+            isImportingCsv = dialog.isImportingCsv,
             statusMessage = dialog.statusMessage,
             errorMessage = dialog.errorMessage
         )
@@ -347,20 +378,125 @@ class SettingsViewModel(
         }
     }
 
-    fun onOpenEditGoalDialog() {
+    fun onImportCsvError(message: String) {
+        dialogState.update { it.copy(statusMessage = null, errorMessage = message) }
+    }
+
+    fun onImportCsvContent(rawCsv: String) {
+        if (dialogState.value.isImportingCsv) return
+        viewModelScope.launch {
+            dialogState.update { it.copy(isImportingCsv = true, statusMessage = null, errorMessage = null) }
+            try {
+                val prefs = preferencesRepository.getPreferences()
+                val parsed = CsvImporter.parse(
+                    rawCsv = rawCsv,
+                    defaultWeightUnit = prefs.weightUnit,
+                    defaultLengthUnit = prefs.lengthUnit
+                )
+                if (parsed.weights.isEmpty() && parsed.measurements.isEmpty()) {
+                    dialogState.update {
+                        it.copy(
+                            isImportingCsv = false,
+                            errorMessage = "Nenhum registro válido de peso ou medidas foi encontrado neste arquivo CSV."
+                        )
+                    }
+                    return@launch
+                }
+
+                val existingWeights = weightRepository.observeAll().first()
+                val existingMeasurements = measurementRepository.observeAll().first()
+
+                var importedWeightsCount = 0
+                parsed.weights.forEach { candidate ->
+                    val isDuplicate = existingWeights.any { existing ->
+                        abs(existing.recordedAtEpochMillis - candidate.recordedAtEpochMillis) <= 60_000L &&
+                            abs(existing.weightKg - candidate.weightKg) <= 0.05
+                    }
+                    if (!isDuplicate) {
+                        val id = weightRepository.insert(candidate)
+                        cloudSyncRepository.pushWeight(candidate.copy(id = id))
+                        importedWeightsCount++
+                    }
+                }
+
+                var importedMeasurementsCount = 0
+                parsed.measurements.forEach { candidate ->
+                    val isDuplicate = existingMeasurements.any { existing ->
+                        abs(existing.recordedAtEpochMillis - candidate.recordedAtEpochMillis) <= 60_000L
+                    }
+                    if (!isDuplicate) {
+                        val id = measurementRepository.insert(candidate)
+                        cloudSyncRepository.pushMeasurement(candidate.copy(id = id))
+                        importedMeasurementsCount++
+                    }
+                }
+
+                val summary = if (importedWeightsCount == 0 && importedMeasurementsCount == 0) {
+                    "Todos os registros deste CSV já estavam no seu histórico."
+                } else {
+                    "Importação concluída: $importedWeightsCount peso(s) e $importedMeasurementsCount medida(s) adicionados!"
+                }
+                dialogState.update {
+                    it.copy(isImportingCsv = false, statusMessage = summary, errorMessage = null)
+                }
+            } catch (_: Exception) {
+                dialogState.update {
+                    it.copy(
+                        isImportingCsv = false,
+                        errorMessage = "Não foi possível importar o arquivo CSV selecionado."
+                    )
+                }
+            }
+        }
+    }
+
+    fun onOpenEditProfileDialog() {
         val currentState = uiState.value
         val profile = currentState.userProfile ?: return
         val displayGoal = UnitConverter.toDisplayWeight(
             weightKg = profile.targetWeightKg,
             unit = currentState.preferences.weightUnit
         )
+        val displayHeight = UnitConverter.toDisplayLength(
+            lengthCm = profile.heightCm,
+            unit = currentState.preferences.lengthUnit
+        )
         dialogState.update {
             it.copy(
-                showEditGoalDialog = true,
+                showEditProfileDialog = true,
+                nameInput = profile.name,
+                birthDateInput = InputValidator.formatIsoDateToBr(profile.birthDateIso),
+                sexInput = profile.sex,
+                heightInput = UnitConverter.formatDecimal(displayHeight, 1),
                 goalInput = UnitConverter.formatDecimal(displayGoal, 1),
+                nameError = null,
+                birthDateError = null,
+                heightError = null,
                 goalError = null,
-                statusMessage = null
+                statusMessage = null,
+                errorMessage = null
             )
+        }
+    }
+
+    fun onProfileNameChange(value: String) {
+        if (value.length <= 60) {
+            dialogState.update { it.copy(nameInput = value, nameError = null) }
+        }
+    }
+
+    fun onProfileBirthDateChange(value: String) {
+        val formatted = DateTimeUtils.formatDateTyping(dialogState.value.birthDateInput, value)
+        dialogState.update { it.copy(birthDateInput = formatted, birthDateError = null) }
+    }
+
+    fun onProfileSexChange(sex: Sex) {
+        dialogState.update { it.copy(sexInput = sex) }
+    }
+
+    fun onProfileHeightChange(value: String) {
+        if (value.length <= 10) {
+            dialogState.update { it.copy(heightInput = value, heightError = null) }
         }
     }
 
@@ -370,47 +506,68 @@ class SettingsViewModel(
         }
     }
 
-    fun onDismissEditGoalDialog() {
-        if (!dialogState.value.isSavingGoal) {
-            dialogState.update { it.copy(showEditGoalDialog = false, goalError = null) }
+    fun onDismissEditProfileDialog() {
+        if (!dialogState.value.isSavingProfile) {
+            dialogState.update { it.copy(showEditProfileDialog = false) }
         }
     }
 
-    fun onSaveGoal() {
+    fun onSaveProfileDetails() {
         val state = uiState.value
-        val currentProfile = state.userProfile ?: return
-        if (state.isSavingGoal) return
+        if (state.isSavingProfile) return
 
-        val validation = InputValidator.validateWeight(
+        val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+        val nameResult = InputValidator.validateName(state.nameInput)
+        val birthResult = InputValidator.validateBirthDate(state.birthDateInput, today)
+        val heightResult = InputValidator.validateHeight(state.heightInput, state.preferences.lengthUnit)
+        val goalResult = InputValidator.validateWeight(
             raw = state.goalInput,
             unit = state.preferences.weightUnit,
             fieldLabel = "peso meta"
         )
 
-        if (validation is ValidationResult.Invalid) {
-            dialogState.update { it.copy(goalError = validation.errorMessage) }
+        val nameErr = (nameResult as? ValidationResult.Invalid)?.errorMessage
+        val birthErr = (birthResult as? ValidationResult.Invalid)?.errorMessage
+        val heightErr = (heightResult as? ValidationResult.Invalid)?.errorMessage
+        val goalErr = (goalResult as? ValidationResult.Invalid)?.errorMessage
+
+        if (nameErr != null || birthErr != null || heightErr != null || goalErr != null) {
+            dialogState.update {
+                it.copy(
+                    nameError = nameErr,
+                    birthDateError = birthErr,
+                    heightError = heightErr,
+                    goalError = goalErr
+                )
+            }
             return
         }
 
-        val newGoalKg = (validation as ValidationResult.Valid).value
+        val updatedProfile = UserProfile(
+            name = (nameResult as ValidationResult.Valid).value,
+            birthDateIso = (birthResult as ValidationResult.Valid).value,
+            sex = state.sexInput,
+            heightCm = (heightResult as ValidationResult.Valid).value,
+            targetWeightKg = (goalResult as ValidationResult.Valid).value
+        )
+
         viewModelScope.launch {
-            dialogState.update { it.copy(isSavingGoal = true, goalError = null) }
+            dialogState.update { it.copy(isSavingProfile = true) }
             try {
-                val updatedProfile = currentProfile.copy(targetWeightKg = newGoalKg)
                 userProfileRepository.saveProfile(updatedProfile)
                 cloudSyncRepository.pushProfile(updatedProfile)
                 dialogState.update {
                     it.copy(
-                        isSavingGoal = false,
-                        showEditGoalDialog = false,
-                        statusMessage = "Meta atualizada com sucesso."
+                        isSavingProfile = false,
+                        showEditProfileDialog = false,
+                        statusMessage = "Perfil e meta atualizados com sucesso!"
                     )
                 }
             } catch (_: Exception) {
                 dialogState.update {
                     it.copy(
-                        isSavingGoal = false,
-                        goalError = "Não foi possível atualizar sua meta agora."
+                        isSavingProfile = false,
+                        goalError = "Não foi possível atualizar seu perfil agora."
                     )
                 }
             }

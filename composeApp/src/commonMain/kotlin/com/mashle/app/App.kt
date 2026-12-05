@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mashle.app.domain.export.CsvFilePickerController
+import com.mashle.app.domain.export.UnavailableCsvFilePickerController
 import com.mashle.app.domain.reminder.GrantedNotificationPermissionController
 import com.mashle.app.domain.reminder.NotificationPermissionController
 import com.mashle.app.domain.security.BiometricAuthController
@@ -34,6 +36,7 @@ fun App(
     biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController,
     googleSignInController: GoogleSignInController = UnavailableGoogleSignInController,
     notificationPermissionController: NotificationPermissionController = GrantedNotificationPermissionController,
+    csvFilePickerController: CsvFilePickerController = UnavailableCsvFilePickerController,
     openAddWeightTrigger: Int = 0,
     isLocked: Boolean = false,
     lockErrorMessage: String? = null,
@@ -68,7 +71,8 @@ fun App(
                     openAddWeightTrigger = if (currentUser != null && preferences.onboardingCompleted) openAddWeightTrigger else 0,
                     biometricAuthController = biometricAuthController,
                     googleSignInController = googleSignInController,
-                    notificationPermissionController = notificationPermissionController
+                    notificationPermissionController = notificationPermissionController,
+                    csvFilePickerController = csvFilePickerController
                 )
                 ConfettiCelebrationOverlay(
                     achievement = celebratingAchievement,
