@@ -24,8 +24,8 @@ android {
         applicationId = "com.mashle.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 26
-        versionName = "4.3.0"
+        versionCode = 27
+        versionName = "4.4.0"
     }
 
     signingConfigs {
@@ -76,6 +76,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.biometric)
+    implementation(libs.androidx.health.connect)
     implementation(libs.androidx.splashscreen)
     implementation(libs.compose.material3)
     implementation(libs.koin.android)

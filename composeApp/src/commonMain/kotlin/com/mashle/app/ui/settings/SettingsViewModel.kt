@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mashle.app.domain.export.ExportResult
 import com.mashle.app.domain.export.ReportExporter
+import com.mashle.app.domain.health.HealthConnectSyncResult
 import com.mashle.app.domain.model.AppPreferences
 import com.mashle.app.domain.model.AuthResult
 import com.mashle.app.domain.model.AuthUser
@@ -11,6 +12,7 @@ import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.Sex
 import com.mashle.app.domain.model.ThemeMode
 import com.mashle.app.domain.model.UserProfile
+import com.mashle.app.domain.model.WeightEntry
 import com.mashle.app.domain.model.WeightUnit
 import com.mashle.app.domain.reminder.ReminderScheduleCalculator
 import com.mashle.app.domain.reminder.ReminderScheduler
@@ -75,6 +77,7 @@ data class SettingsUiState(
     val accountDeleted: Boolean = false,
     val isExporting: Boolean = false,
     val isImportingCsv: Boolean = false,
+    val isSyncingHealthConnect: Boolean = false,
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -101,6 +104,7 @@ private data class SettingsDialogState(
     val accountDeleted: Boolean = false,
     val isExporting: Boolean = false,
     val isImportingCsv: Boolean = false,
+    val isSyncingHealthConnect: Boolean = false,
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -162,6 +166,7 @@ class SettingsViewModel(
             accountDeleted = dialog.accountDeleted,
             isExporting = dialog.isExporting,
             isImportingCsv = dialog.isImportingCsv,
+            isSyncingHealthConnect = dialog.isSyncingHealthConnect,
             statusMessage = dialog.statusMessage,
             errorMessage = dialog.errorMessage
         )
@@ -448,6 +453,90 @@ class SettingsViewModel(
                         isImportingCsv = false,
                         errorMessage = "Não foi possível importar o arquivo CSV selecionado."
                     )
+                }
+            }
+        }
+    }
+
+    fun onHealthConnectSyncStarted() {
+        dialogState.update {
+            it.copy(
+                isSyncingHealthConnect = true,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun onHealthConnectSyncResult(result: HealthConnectSyncResult) {
+        when (result) {
+            is HealthConnectSyncResult.Unavailable -> {
+                dialogState.update {
+                    it.copy(
+                        isSyncingHealthConnect = false,
+                        errorMessage = result.reason
+                    )
+                }
+            }
+
+            is HealthConnectSyncResult.Error -> {
+                dialogState.update {
+                    it.copy(
+                        isSyncingHealthConnect = false,
+                        errorMessage = result.message
+                    )
+                }
+            }
+
+            is HealthConnectSyncResult.Success -> {
+                viewModelScope.launch {
+                    try {
+                        val existingWeights = weightRepository.observeAll().first()
+                        var importedCount = 0
+
+                        result.weights
+                            .sortedBy { it.recordedAtEpochMillis }
+                            .forEach { imported ->
+                                val isDuplicate = existingWeights.any { existing ->
+                                    abs(existing.recordedAtEpochMillis - imported.recordedAtEpochMillis) <= 60_000L &&
+                                        abs(existing.weightKg - imported.weightKg) <= 0.05
+                                }
+                                if (!isDuplicate) {
+                                    val entry = WeightEntry(
+                                        id = 0L,
+                                        weightKg = imported.weightKg,
+                                        recordedAtEpochMillis = imported.recordedAtEpochMillis,
+                                        note = "Importado via Health Connect"
+                                    )
+                                    val id = weightRepository.insert(entry)
+                                    cloudSyncRepository.pushWeight(entry.copy(id = id))
+                                    importedCount++
+                                }
+                            }
+
+                        val message = when {
+                            result.weights.isEmpty() ->
+                                "Nenhuma pesagem encontrada no Health Connect nos últimos 180 dias."
+                            importedCount == 0 ->
+                                "Todas as pesagens do Health Connect já estavam sincronizadas."
+                            else ->
+                                "$importedCount pesagem(ns) importada(s) do Health Connect com sucesso!"
+                        }
+                        dialogState.update {
+                            it.copy(
+                                isSyncingHealthConnect = false,
+                                statusMessage = message,
+                                errorMessage = null
+                            )
+                        }
+                    } catch (_: Exception) {
+                        dialogState.update {
+                            it.copy(
+                                isSyncingHealthConnect = false,
+                                errorMessage = "Não foi possível salvar as pesagens importadas do Health Connect."
+                            )
+                        }
+                    }
                 }
             }
         }

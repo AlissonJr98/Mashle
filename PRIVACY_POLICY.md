@@ -10,6 +10,8 @@ A sua privacidade é prioridade no **Mashle**. Esta Política de Privacidade exp
 Para oferecer sincronização segura entre aparelhos e recursos sociais opcionais, o Mashle armazena:
 - **Dados de conta (Firebase Authentication):** e-mail, nome de exibição e identificador único da conta (login por E-mail/Senha ou Google).
 - **Dados corporais privados (inseridos por você):** nome, data de nascimento, sexo, altura, meta de peso, registros de peso e medidas corporais (cintura, quadril, peito, braço, coxa e pescoço).
+- **Integração opcional com Android Health Connect:** caso você autorize expressamente, o Mashle solicita apenas permissão de leitura de peso (`READ_WEIGHT`) para importar pesagens de balanças inteligentes e apps conectados. O Mashle não escreve nem acessa outros dados de saúde no Health Connect.
+- **Fotos de progresso 100% locais e privadas:** fotos adicionadas no comparador Antes × Depois ficam armazenadas exclusivamente na pasta privada interna do aplicativo no seu aparelho, **não aparecem na Galeria** e **nunca são enviadas para a nuvem**.
 - **Perfil social opcional:** `@usuario`, nome de exibição, biografia curta, cor de avatar, lista de amizades e reações (`👏`, `🔥`, `💪`) — somente se você configurar seu `@usuario`.
 
 ---

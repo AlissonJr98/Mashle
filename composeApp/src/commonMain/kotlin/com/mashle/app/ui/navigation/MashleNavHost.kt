@@ -52,6 +52,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.mashle.app.domain.export.CsvFilePickerController
 import com.mashle.app.domain.export.UnavailableCsvFilePickerController
+import com.mashle.app.domain.health.HealthConnectController
+import com.mashle.app.domain.health.UnavailableHealthConnectController
 import com.mashle.app.domain.media.PhotoPickerController
 import com.mashle.app.domain.media.UnavailablePhotoPickerController
 import com.mashle.app.domain.reminder.GrantedNotificationPermissionController
@@ -124,7 +126,8 @@ fun MashleNavHost(
     googleSignInController: GoogleSignInController = UnavailableGoogleSignInController,
     notificationPermissionController: NotificationPermissionController = GrantedNotificationPermissionController,
     csvFilePickerController: CsvFilePickerController = UnavailableCsvFilePickerController,
-    photoPickerController: PhotoPickerController = UnavailablePhotoPickerController
+    photoPickerController: PhotoPickerController = UnavailablePhotoPickerController,
+    healthConnectController: HealthConnectController = UnavailableHealthConnectController
 ) {
     val navController = rememberNavController()
 
@@ -335,6 +338,7 @@ fun MashleNavHost(
                     biometricAuthController = biometricAuthController,
                     notificationPermissionController = notificationPermissionController,
                     csvFilePickerController = csvFilePickerController,
+                    healthConnectController = healthConnectController,
                     onSignedOut = {
                         navController.navigate(MashleRoute.Auth) {
                             popUpTo(0) { inclusive = true }

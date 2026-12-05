@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PersonOff
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.WarningAmber
@@ -62,6 +64,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.export.CsvFilePickerController
 import com.mashle.app.domain.export.UnavailableCsvFilePickerController
+import com.mashle.app.domain.health.HealthConnectController
+import com.mashle.app.domain.health.UnavailableHealthConnectController
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.Sex
 import com.mashle.app.domain.model.ThemeMode
@@ -103,6 +107,7 @@ fun SettingsScreen(
     biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController,
     notificationPermissionController: NotificationPermissionController = GrantedNotificationPermissionController,
     csvFilePickerController: CsvFilePickerController = UnavailableCsvFilePickerController,
+    healthConnectController: HealthConnectController = UnavailableHealthConnectController,
     viewModel: SettingsViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -638,8 +643,43 @@ fun SettingsScreen(
             }
         }
 
-        // 5. Relatórios e exportação (100% local: CSV e PDF)
-        MashleFadeInItem(index = 5) {
+        // 6. Balanças inteligentes (Android Health Connect — 100% opcional e gratuito)
+        MashleFadeInItem(index = 6) {
+            MashleCard {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MashleIconBadge(icon = Icons.Filled.MonitorWeight)
+                    Column {
+                        Text(
+                            text = "Balanças inteligentes (Health Connect)",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "Importe automaticamente pesagens da sua balança (Xiaomi, Samsung Health, Garmin, Google Fit) via Conexão Saúde. Somente leitura de peso, sem duplicar registros.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                MashleSecondaryButton(
+                    text = if (state.isSyncingHealthConnect) "Sincronizando..." else "Sincronizar com Health Connect",
+                    icon = Icons.Filled.Sync,
+                    enabled = !state.isSyncingHealthConnect,
+                    onClick = {
+                        viewModel.onHealthConnectSyncStarted()
+                        healthConnectController.syncRecentWeights(viewModel::onHealthConnectSyncResult)
+                    },
+                    height = 46.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        // 7. Relatórios e exportação (100% local: CSV e PDF)
+        MashleFadeInItem(index = 7) {
             MashleCard {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -14,6 +14,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.mashle.app.App
 import com.mashle.app.android.export.AndroidCsvFilePickerController
+import com.mashle.app.android.health.AndroidHealthConnectController
 import com.mashle.app.android.media.AndroidPhotoPickerController
 import com.mashle.app.android.reminder.AndroidNotificationPermissionController
 import com.mashle.app.android.security.AndroidBiometricAuthController
@@ -43,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var notificationPermissionController: AndroidNotificationPermissionController
     private lateinit var csvFilePickerController: AndroidCsvFilePickerController
     private lateinit var photoPickerController: AndroidPhotoPickerController
+    private lateinit var healthConnectController: AndroidHealthConnectController
 
     private var isAppLocked by mutableStateOf(false)
     private var lockErrorMessage by mutableStateOf<String?>(null)
@@ -64,6 +66,7 @@ class MainActivity : AppCompatActivity() {
         notificationPermissionController = AndroidNotificationPermissionController(this)
         csvFilePickerController = AndroidCsvFilePickerController(this)
         photoPickerController = AndroidPhotoPickerController(this)
+        healthConnectController = AndroidHealthConnectController(this)
         biometricLockEnabled = preferencesRepository.getPreferences().biometricLockEnabled
         applyWindowSecurityFlag(biometricLockEnabled)
 
@@ -90,6 +93,7 @@ class MainActivity : AppCompatActivity() {
                 notificationPermissionController = notificationPermissionController,
                 csvFilePickerController = csvFilePickerController,
                 photoPickerController = photoPickerController,
+                healthConnectController = healthConnectController,
                 openAddWeightTrigger = openAddWeightTrigger,
                 isLocked = isAppLocked,
                 lockErrorMessage = lockErrorMessage,

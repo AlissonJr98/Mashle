@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.export.CsvFilePickerController
 import com.mashle.app.domain.export.UnavailableCsvFilePickerController
+import com.mashle.app.domain.health.HealthConnectController
+import com.mashle.app.domain.health.UnavailableHealthConnectController
 import com.mashle.app.domain.media.PhotoPickerController
 import com.mashle.app.domain.media.UnavailablePhotoPickerController
 import com.mashle.app.domain.reminder.GrantedNotificationPermissionController
@@ -40,6 +42,7 @@ fun App(
     notificationPermissionController: NotificationPermissionController = GrantedNotificationPermissionController,
     csvFilePickerController: CsvFilePickerController = UnavailableCsvFilePickerController,
     photoPickerController: PhotoPickerController = UnavailablePhotoPickerController,
+    healthConnectController: HealthConnectController = UnavailableHealthConnectController,
     openAddWeightTrigger: Int = 0,
     isLocked: Boolean = false,
     lockErrorMessage: String? = null,
@@ -76,7 +79,8 @@ fun App(
                     googleSignInController = googleSignInController,
                     notificationPermissionController = notificationPermissionController,
                     csvFilePickerController = csvFilePickerController,
-                    photoPickerController = photoPickerController
+                    photoPickerController = photoPickerController,
+                    healthConnectController = healthConnectController
                 )
                 ConfettiCelebrationOverlay(
                     achievement = celebratingAchievement,

@@ -25,3 +25,6 @@
 -keep class androidx.credentials.** { *; }
 -keep class com.google.android.libraries.identity.googleid.** { *; }
 -dontwarn androidx.credentials.**
+
+# AndroidX Health Connect (leitura opcional de peso em balancas inteligentes)
+-dontwarn androidx.health.connect.**
