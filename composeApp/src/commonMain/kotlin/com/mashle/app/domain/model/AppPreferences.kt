@@ -23,5 +23,7 @@ data class AppPreferences(
     val seenAchievementsInitialized: Boolean = false,
     /** Hidratação diária local (data no formato DD/MM/AAAA + volume em ml). */
     val waterIntakeDateBr: String = "",
-    val waterIntakeMl: Int = 0
+    val waterIntakeMl: Int = 0,
+    /** Nível de atividade física semanal usado no cálculo local de TMB/TDEE e proteína. */
+    val activityLevel: ActivityLevel = ActivityLevel.MODERATE
 )

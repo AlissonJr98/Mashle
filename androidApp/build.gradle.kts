@@ -24,8 +24,8 @@ android {
         applicationId = "com.mashle.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 27
-        versionName = "4.4.0"
+        versionCode = 28
+        versionName = "5.0.0"
     }
 
     signingConfigs {

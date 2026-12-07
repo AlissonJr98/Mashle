@@ -2,6 +2,7 @@ package com.mashle.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mashle.app.domain.model.ActivityLevel
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.Sex
@@ -22,6 +23,10 @@ import com.mashle.app.domain.util.GoalProgressResult
 import com.mashle.app.domain.util.GoalProjectionResult
 import com.mashle.app.domain.util.HealthMetricsCalculator
 import com.mashle.app.domain.util.MonthlySummary
+import com.mashle.app.domain.util.NutritionEstimate
+import com.mashle.app.domain.util.NutritionMetricsCalculator
+import com.mashle.app.domain.util.SmartInsight
+import com.mashle.app.domain.util.SmartInsightsCalculator
 import com.mashle.app.domain.util.UnitConverter
 import com.mashle.app.domain.util.WaistHeightResult
 import com.mashle.app.domain.util.WeightContextTags
@@ -65,7 +70,10 @@ data class HomeUiState(
     val measurementChartPoints: List<ChartDataPoint> = emptyList(),
     val measurementPeriodDeltaCm: Double? = null,
     val waterIntakeMl: Int = 0,
-    val waterTargetMl: Int = 2450
+    val waterTargetMl: Int = 2450,
+    val activityLevel: ActivityLevel = ActivityLevel.MODERATE,
+    val nutritionEstimate: NutritionEstimate? = null,
+    val smartInsights: List<SmartInsight> = emptyList()
 )
 
 /**
@@ -241,6 +249,23 @@ class HomeViewModel(
         val currentWaterMl = if (prefs.waterIntakeDateBr == todayDateBr) prefs.waterIntakeMl else 0
         val targetWaterMl = WeightContextTags.recommendedDailyWaterMl(latestWeight?.weightKg)
 
+        val nutritionEstimate = if (profile != null && latestWeight != null) {
+            NutritionMetricsCalculator.calculateNutritionEstimate(
+                profile = profile,
+                currentWeightKg = latestWeight.weightKg,
+                activityLevel = prefs.activityLevel
+            )
+        } else {
+            null
+        }
+
+        val smartInsights = SmartInsightsCalculator.buildInsights(
+            weightsDesc = weightsDesc,
+            measurementsDesc = measurementsDesc,
+            weightUnit = prefs.weightUnit,
+            lengthUnit = prefs.lengthUnit
+        )
+
         HomeUiState(
             userName = profile?.name.orEmpty(),
             weightUnit = prefs.weightUnit,
@@ -267,7 +292,10 @@ class HomeViewModel(
             measurementChartPoints = measurementChartPoints,
             measurementPeriodDeltaCm = measurementDeltaCm,
             waterIntakeMl = currentWaterMl,
-            waterTargetMl = targetWaterMl
+            waterTargetMl = targetWaterMl,
+            activityLevel = prefs.activityLevel,
+            nutritionEstimate = nutritionEstimate,
+            smartInsights = smartInsights
         )
     }.stateIn(
         scope = viewModelScope,
@@ -297,5 +325,9 @@ class HomeViewModel(
     fun onAddWater(deltaMl: Int) {
         val today = DateTimeUtils.formatDateBr(DateTimeUtils.nowEpochMillis())
         preferencesRepository.addWaterIntakeMl(deltaMl, today)
+    }
+
+    fun onActivityLevelSelected(level: ActivityLevel) {
+        preferencesRepository.setActivityLevel(level)
     }
 }

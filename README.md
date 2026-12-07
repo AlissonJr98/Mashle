@@ -88,6 +88,13 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 - [x] **Etapa 25:** Fotos de progresso 100% locais e privadas com comparador Antes × Depois (slider)
 - [x] **Etapa 26:** Integração Android Health Connect (balanças inteligentes) e validação final v4.0
 
+### Evolução v5.0 — Inteligência Corporal, Constância, Produtividade e Polimento Final
+- [x] **Etapa 27:** Calculadora de TMB/TDEE e proteína diária + detector de platô e insights inteligentes
+- [ ] **Etapa 28:** Mini check-in de treino, mapa de calor mensal de constância e desafios
+- [ ] **Etapa 29:** Atalhos nativos do ícone (App Shortcuts) e lembrete inteligente com botão de teste
+- [ ] **Etapa 30:** Health Connect em mão dupla (escrita opcional de peso)
+- [ ] **Etapa 31:** Acessibilidade, seção "Sobre o Mashle" com Política de Privacidade no app e validação final v5.0 (R8 + AAB)
+
 ---
 
 ## Publicando na Google Play Store (Guia Rápido)

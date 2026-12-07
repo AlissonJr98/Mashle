@@ -1,5 +1,6 @@
 package com.mashle.app.domain.repository
 
+import com.mashle.app.domain.model.ActivityLevel
 import com.mashle.app.domain.model.AppPreferences
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.ThemeMode
@@ -21,5 +22,6 @@ interface PreferencesRepository {
     fun setReminderConfig(enabled: Boolean, hour: Int, minute: Int, daysOfWeek: Set<Int>)
     fun markAchievementsSeen(ids: Set<String>)
     fun addWaterIntakeMl(deltaMl: Int, todayDateBr: String)
+    fun setActivityLevel(level: ActivityLevel)
     fun clearAll()
 }

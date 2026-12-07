@@ -28,15 +28,20 @@ import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -55,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mashle.app.domain.model.ActivityLevel
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.MeasurementEntry
 import com.mashle.app.domain.model.WeightUnit
@@ -67,6 +73,9 @@ import com.mashle.app.domain.util.GoalPaceStatus
 import com.mashle.app.domain.util.GoalProgressResult
 import com.mashle.app.domain.util.GoalProjectionResult
 import com.mashle.app.domain.util.MonthlySummary
+import com.mashle.app.domain.util.NutritionEstimate
+import com.mashle.app.domain.util.SmartInsight
+import com.mashle.app.domain.util.SmartInsightTone
 import com.mashle.app.domain.util.UnitConverter
 import com.mashle.app.domain.util.WaistHeightResult
 import com.mashle.app.ui.components.MashleAnimatedProgressBar
@@ -228,6 +237,13 @@ fun HomeScreen(
             }
         }
 
+        // Insights inteligentes (platô, recomposição corporal, tags de horário e constância)
+        if (state.smartInsights.isNotEmpty()) {
+            MashleFadeInItem(index = 3) {
+                SmartInsightsCard(insights = state.smartInsights)
+            }
+        }
+
         // Cartão do gráfico interativo de peso + tendência 7d
         MashleFadeInItem(index = 4) {
             MashleCard {
@@ -362,6 +378,17 @@ fun HomeScreen(
                     missingHint = state.bodyFatMissingHint,
                     weightUnit = state.weightUnit,
                     onAddMeasurementClick = onAddMeasurementClick
+                )
+            }
+        }
+
+        // Cartão de Energia & Proteína (TMB, TDEE e meta educativa de calorias/proteína)
+        state.nutritionEstimate?.let { estimate ->
+            MashleFadeInItem(index = 6) {
+                NutritionEstimateCard(
+                    estimate = estimate,
+                    selectedLevel = state.activityLevel,
+                    onSelectLevel = viewModel::onActivityLevelSelected
                 )
             }
         }
@@ -1349,5 +1376,239 @@ private fun LatestMeasurementCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SmartInsightsCard(
+    insights: List<SmartInsight>
+) {
+    MashleCard {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MashleIconBadge(
+                icon = Icons.Filled.AutoAwesome,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Column {
+                Text(
+                    text = "Insights do Mashle",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = "Análise automática dos seus registros e medidas",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            insights.forEach { insight ->
+                val (bgColor, iconTint, iconVector) = when (insight.tone) {
+                    SmartInsightTone.POSITIVE -> Triple(
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        MaterialTheme.colorScheme.primary,
+                        Icons.Filled.CheckCircle
+                    )
+                    SmartInsightTone.ATTENTION -> Triple(
+                        MashleAmber.copy(alpha = 0.16f),
+                        MashleAmber,
+                        Icons.Filled.WarningAmber
+                    )
+                    SmartInsightTone.INFO -> Triple(
+                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                        MaterialTheme.colorScheme.tertiary,
+                        Icons.Filled.Info
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = bgColor,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = iconVector,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = insight.title,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = insight.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NutritionEstimateCard(
+    estimate: NutritionEstimate,
+    selectedLevel: ActivityLevel,
+    onSelectLevel: (ActivityLevel) -> Unit
+) {
+    MashleCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                MashleIconBadge(
+                    icon = Icons.Filled.LocalFireDepartment,
+                    tint = MashleAmber
+                )
+                Column {
+                    Text(
+                        text = "Energia e proteína",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = "Mifflin-St Jeor • ${estimate.activityLevel.descriptionPtBr}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    text = estimate.goalMode.labelPtBr,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+
+        // Seletor rápido de nível de atividade física
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ActivityLevel.entries.forEach { level ->
+                val selected = level == selectedLevel
+                FilterChip(
+                    selected = selected,
+                    onClick = { onSelectLevel(level) },
+                    label = {
+                        Text(
+                            text = level.shortLabelPtBr,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            SummaryStatTile(
+                label = "TMB (repouso)",
+                value = "${estimate.bmrKcal} kcal",
+                modifier = Modifier.weight(1f)
+            )
+            SummaryStatTile(
+                label = "Gasto (TDEE)",
+                value = "${estimate.tdeeKcal} kcal",
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Calorias p/ meta",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${estimate.suggestedCaloriesKcal} kcal/dia",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            Surface(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Proteína diária",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${estimate.proteinGramsPerDay} g/dia",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = "Estimativa educativa baseada no seu perfil (${estimate.ageYears} anos) — não substitui avaliação nutricional.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

@@ -1,5 +1,6 @@
 package com.mashle.app.data.repository
 
+import com.mashle.app.domain.model.ActivityLevel
 import com.mashle.app.domain.model.AppPreferences
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.ThemeMode
@@ -93,6 +94,11 @@ class MultiplatformPreferencesRepository(
         )
     }
 
+    override fun setActivityLevel(level: ActivityLevel) {
+        settings.putString(KEY_ACTIVITY_LEVEL, level.name)
+        _preferences.value = _preferences.value.copy(activityLevel = level)
+    }
+
     override fun clearAll() {
         settings.clear()
         _preferences.value = AppPreferences()
@@ -102,6 +108,7 @@ class MultiplatformPreferencesRepository(
         val themeName = settings.getStringOrNull(KEY_THEME_MODE)
         val weightName = settings.getStringOrNull(KEY_WEIGHT_UNIT)
         val lengthName = settings.getStringOrNull(KEY_LENGTH_UNIT)
+        val activityName = settings.getStringOrNull(KEY_ACTIVITY_LEVEL)
         val rawDays = settings.getStringOrNull(KEY_REMINDER_DAYS)
         val parsedDays = rawDays
             ?.split(",")
@@ -133,7 +140,8 @@ class MultiplatformPreferencesRepository(
             seenAchievementIds = seenIds,
             seenAchievementsInitialized = settings.getBoolean(KEY_SEEN_ACHIEVEMENTS_INIT, false),
             waterIntakeDateBr = settings.getString(KEY_WATER_DATE, ""),
-            waterIntakeMl = settings.getInt(KEY_WATER_ML, 0).coerceIn(0, 10_000)
+            waterIntakeMl = settings.getInt(KEY_WATER_ML, 0).coerceIn(0, 10_000),
+            activityLevel = ActivityLevel.entries.firstOrNull { it.name == activityName } ?: ActivityLevel.MODERATE
         )
     }
 
@@ -152,5 +160,6 @@ class MultiplatformPreferencesRepository(
         const val KEY_SEEN_ACHIEVEMENTS_INIT = "seen_achievements_init"
         const val KEY_WATER_DATE = "water_intake_date"
         const val KEY_WATER_ML = "water_intake_ml"
+        const val KEY_ACTIVITY_LEVEL = "activity_level"
     }
 }
