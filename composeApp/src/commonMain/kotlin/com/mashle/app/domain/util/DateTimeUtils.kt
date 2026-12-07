@@ -30,6 +30,21 @@ object DateTimeUtils {
         return "$day/$month/$year"
     }
 
+    fun formatDateIso(
+        epochMillis: Long,
+        timeZone: TimeZone = TimeZone.currentSystemDefault()
+    ): String {
+        val local = Instant.fromEpochMilliseconds(epochMillis).toLocalDateTime(timeZone)
+        val year = local.year.toString().padStart(4, '0')
+        val month = local.monthNumberCompat().toString().padStart(2, '0')
+        val day = local.day.toString().padStart(2, '0')
+        return "$year-$month-$day"
+    }
+
+    fun todayIso(
+        timeZone: TimeZone = TimeZone.currentSystemDefault()
+    ): String = formatDateIso(nowEpochMillis(), timeZone)
+
     fun formatShortDateBr(
         epochMillis: Long,
         timeZone: TimeZone = TimeZone.currentSystemDefault()

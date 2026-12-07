@@ -99,6 +99,33 @@ class MultiplatformPreferencesRepository(
         _preferences.value = _preferences.value.copy(activityLevel = level)
     }
 
+    override fun toggleWorkoutDate(dateIso: String) {
+        val clean = dateIso.trim()
+        if (clean.length != 10) return
+        val current = _preferences.value.workoutDatesIso
+        val updated = if (clean in current) {
+            current - clean
+        } else {
+            (current + clean).sorted().takeLast(365).toSet()
+        }
+        settings.putString(KEY_WORKOUT_DATES, updated.sorted().joinToString(","))
+        _preferences.value = _preferences.value.copy(workoutDatesIso = updated)
+    }
+
+    override fun markHydrationGoalDate(dateIso: String, reached: Boolean) {
+        val clean = dateIso.trim()
+        if (clean.length != 10) return
+        val current = _preferences.value.hydrationGoalDatesIso
+        val updated = if (reached) {
+            (current + clean).sorted().takeLast(365).toSet()
+        } else {
+            current - clean
+        }
+        if (updated == current) return
+        settings.putString(KEY_HYDRATION_GOAL_DATES, updated.sorted().joinToString(","))
+        _preferences.value = _preferences.value.copy(hydrationGoalDatesIso = updated)
+    }
+
     override fun clearAll() {
         settings.clear()
         _preferences.value = AppPreferences()
@@ -126,6 +153,9 @@ class MultiplatformPreferencesRepository(
             ?.toSet()
             ?: emptySet()
 
+        val workoutDates = parseIsoDateSet(settings.getStringOrNull(KEY_WORKOUT_DATES))
+        val hydrationDates = parseIsoDateSet(settings.getStringOrNull(KEY_HYDRATION_GOAL_DATES))
+
         return AppPreferences(
             themeMode = ThemeMode.entries.firstOrNull { it.name == themeName } ?: ThemeMode.SYSTEM,
             weightUnit = WeightUnit.entries.firstOrNull { it.name == weightName } ?: WeightUnit.KG,
@@ -141,9 +171,18 @@ class MultiplatformPreferencesRepository(
             seenAchievementsInitialized = settings.getBoolean(KEY_SEEN_ACHIEVEMENTS_INIT, false),
             waterIntakeDateBr = settings.getString(KEY_WATER_DATE, ""),
             waterIntakeMl = settings.getInt(KEY_WATER_ML, 0).coerceIn(0, 10_000),
-            activityLevel = ActivityLevel.entries.firstOrNull { it.name == activityName } ?: ActivityLevel.MODERATE
+            activityLevel = ActivityLevel.entries.firstOrNull { it.name == activityName } ?: ActivityLevel.MODERATE,
+            workoutDatesIso = workoutDates,
+            hydrationGoalDatesIso = hydrationDates
         )
     }
+
+    private fun parseIsoDateSet(raw: String?): Set<String> =
+        raw?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.length == 10 }
+            ?.toSet()
+            ?: emptySet()
 
     private companion object {
         const val KEY_THEME_MODE = "theme_mode"
@@ -161,5 +200,7 @@ class MultiplatformPreferencesRepository(
         const val KEY_WATER_DATE = "water_intake_date"
         const val KEY_WATER_ML = "water_intake_ml"
         const val KEY_ACTIVITY_LEVEL = "activity_level"
+        const val KEY_WORKOUT_DATES = "workout_dates_iso"
+        const val KEY_HYDRATION_GOAL_DATES = "hydration_goal_dates_iso"
     }
 }

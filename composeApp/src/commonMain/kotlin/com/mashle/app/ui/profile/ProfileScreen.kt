@@ -53,6 +53,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mashle.app.domain.model.AchievementId
 import com.mashle.app.domain.model.AchievementStatus
 import com.mashle.app.domain.model.SocialPrivacySettings
+import com.mashle.app.domain.util.ConsistencyChallenge
+import com.mashle.app.ui.components.MashleAnimatedProgressBar
 import com.mashle.app.ui.components.MashleCard
 import com.mashle.app.ui.components.MashleFadeInItem
 import com.mashle.app.ui.components.MashleFeedbackBanner
@@ -437,8 +439,15 @@ fun ProfileScreen(
             }
         }
 
-        // 3. Galeria de Conquistas (Badges)
-        MashleFadeInItem(index = 3) {
+        // 4. Desafios de Constância (sem expor peso exato)
+        if (state.challenges.isNotEmpty()) {
+            MashleFadeInItem(index = 3) {
+                ChallengesSectionCard(challenges = state.challenges)
+            }
+        }
+
+        // 5. Galeria de Conquistas (Badges)
+        MashleFadeInItem(index = 4) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -571,6 +580,109 @@ fun ProfileScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ChallengesSectionCard(
+    challenges: List<ConsistencyChallenge>
+) {
+    val completedCount = challenges.count { it.isCompleted }
+    MashleCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MashleIconBadge(icon = Icons.Filled.EmojiEvents)
+                Column {
+                    Text(
+                        text = "Desafios de constância",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = "Metas focadas em hábito, sem expor peso",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    text = "$completedCount/${challenges.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            challenges.forEach { challenge ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (challenge.isCompleted) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(text = challenge.emoji, fontSize = 20.sp)
+                                Column {
+                                    Text(
+                                        text = challenge.title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = challenge.description,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Text(
+                                text = if (challenge.isCompleted) "Concluído ✓" else "${challenge.current}/${challenge.target}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (challenge.isCompleted) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                        MashleAnimatedProgressBar(
+                            progress = challenge.progressFraction,
+                            height = 8.dp
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

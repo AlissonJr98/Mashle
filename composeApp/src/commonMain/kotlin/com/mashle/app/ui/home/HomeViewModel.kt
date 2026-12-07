@@ -71,6 +71,8 @@ data class HomeUiState(
     val measurementPeriodDeltaCm: Double? = null,
     val waterIntakeMl: Int = 0,
     val waterTargetMl: Int = 2450,
+    val trainedToday: Boolean = false,
+    val workoutsThisMonth: Int = 0,
     val activityLevel: ActivityLevel = ActivityLevel.MODERATE,
     val nutritionEstimate: NutritionEstimate? = null,
     val smartInsights: List<SmartInsight> = emptyList()
@@ -245,9 +247,14 @@ class HomeViewModel(
             widgetUpdater.clear()
         }
 
-        val todayDateBr = DateTimeUtils.formatDateBr(DateTimeUtils.nowEpochMillis())
+        val nowMillis = DateTimeUtils.nowEpochMillis()
+        val todayDateBr = DateTimeUtils.formatDateBr(nowMillis)
+        val todayIso = DateTimeUtils.formatDateIso(nowMillis)
+        val currentMonthPrefix = todayIso.take(7)
         val currentWaterMl = if (prefs.waterIntakeDateBr == todayDateBr) prefs.waterIntakeMl else 0
         val targetWaterMl = WeightContextTags.recommendedDailyWaterMl(latestWeight?.weightKg)
+        val trainedToday = todayIso in prefs.workoutDatesIso
+        val workoutsThisMonth = prefs.workoutDatesIso.count { it.startsWith(currentMonthPrefix) }
 
         val nutritionEstimate = if (profile != null && latestWeight != null) {
             NutritionMetricsCalculator.calculateNutritionEstimate(
@@ -293,6 +300,8 @@ class HomeViewModel(
             measurementPeriodDeltaCm = measurementDeltaCm,
             waterIntakeMl = currentWaterMl,
             waterTargetMl = targetWaterMl,
+            trainedToday = trainedToday,
+            workoutsThisMonth = workoutsThisMonth,
             activityLevel = prefs.activityLevel,
             nutritionEstimate = nutritionEstimate,
             smartInsights = smartInsights
@@ -323,8 +332,18 @@ class HomeViewModel(
     }
 
     fun onAddWater(deltaMl: Int) {
-        val today = DateTimeUtils.formatDateBr(DateTimeUtils.nowEpochMillis())
-        preferencesRepository.addWaterIntakeMl(deltaMl, today)
+        val nowMillis = DateTimeUtils.nowEpochMillis()
+        val todayBr = DateTimeUtils.formatDateBr(nowMillis)
+        val todayIso = DateTimeUtils.formatDateIso(nowMillis)
+        preferencesRepository.addWaterIntakeMl(deltaMl, todayBr)
+        val updatedMl = preferencesRepository.getPreferences().waterIntakeMl
+        val targetMl = uiState.value.waterTargetMl
+        preferencesRepository.markHydrationGoalDate(todayIso, reached = updatedMl >= targetMl)
+    }
+
+    fun onToggleWorkoutToday() {
+        val todayIso = DateTimeUtils.todayIso()
+        preferencesRepository.toggleWorkoutDate(todayIso)
     }
 
     fun onActivityLevelSelected(level: ActivityLevel) {

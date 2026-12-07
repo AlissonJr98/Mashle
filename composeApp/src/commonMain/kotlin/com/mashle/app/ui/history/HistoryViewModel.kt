@@ -10,6 +10,8 @@ import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.MeasurementRepository
 import com.mashle.app.domain.repository.PreferencesRepository
 import com.mashle.app.domain.repository.WeightRepository
+import com.mashle.app.domain.util.ConsistencyCalendarCalculator
+import com.mashle.app.domain.util.MonthlyHeatmapData
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +45,7 @@ data class HistoryUiState(
     val items: List<HistoryItem> = emptyList(),
     val weightUnit: WeightUnit = WeightUnit.KG,
     val lengthUnit: LengthUnit = LengthUnit.CM,
+    val heatmap: MonthlyHeatmapData? = null,
     val pendingDeleteItem: HistoryItem? = null,
     val errorMessage: String? = null
 )
@@ -60,6 +63,7 @@ class HistoryViewModel(
 ) : ViewModel() {
 
     private val selectedFilter = MutableStateFlow(HistoryFilter.ALL)
+    private val monthOffset = MutableStateFlow(0)
     private val pendingDelete = MutableStateFlow<HistoryItem?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
 
@@ -67,8 +71,9 @@ class HistoryViewModel(
         weightRepository.observeAll(),
         measurementRepository.observeAll(),
         preferencesRepository.observePreferences(),
-        selectedFilter
-    ) { weights, measurements, prefs, filter ->
+        selectedFilter,
+        monthOffset
+    ) { weights, measurements, prefs, filter, offset ->
         val weightItems = if (filter == HistoryFilter.ALL || filter == HistoryFilter.WEIGHTS) {
             weights.map { HistoryItem.Weight(it) }
         } else {
@@ -84,19 +89,34 @@ class HistoryViewModel(
         val merged = (weightItems + measurementItems)
             .sortedByDescending { it.recordedAtEpochMillis }
 
-        Triple(merged, prefs, filter)
+        val heatmap = ConsistencyCalendarCalculator.buildMonthlyHeatmap(
+            weights = weights,
+            measurements = measurements,
+            workoutDatesIso = prefs.workoutDatesIso,
+            hydrationGoalDatesIso = prefs.hydrationGoalDatesIso,
+            monthOffset = offset
+        )
+
+        CombinedHistoryPayload(
+            items = merged,
+            weightUnit = prefs.weightUnit,
+            lengthUnit = prefs.lengthUnit,
+            filter = filter,
+            heatmap = heatmap
+        )
     }
 
     val uiState: StateFlow<HistoryUiState> = combine(
         combinedData,
         pendingDelete,
         errorMessage
-    ) { (items, prefs, filter), deleteCandidate, error ->
+    ) { payload, deleteCandidate, error ->
         HistoryUiState(
-            selectedFilter = filter,
-            items = items,
-            weightUnit = prefs.weightUnit,
-            lengthUnit = prefs.lengthUnit,
+            selectedFilter = payload.filter,
+            items = payload.items,
+            weightUnit = payload.weightUnit,
+            lengthUnit = payload.lengthUnit,
+            heatmap = payload.heatmap,
             pendingDeleteItem = deleteCandidate,
             errorMessage = error
         )
@@ -108,6 +128,14 @@ class HistoryViewModel(
 
     fun onFilterSelected(filter: HistoryFilter) {
         selectedFilter.value = filter
+    }
+
+    fun onPreviousMonth() {
+        monthOffset.value = (monthOffset.value - 1).coerceAtLeast(-24)
+    }
+
+    fun onNextMonth() {
+        monthOffset.value = (monthOffset.value + 1).coerceAtMost(0)
     }
 
     fun onRequestDelete(item: HistoryItem) {
@@ -140,3 +168,11 @@ class HistoryViewModel(
         }
     }
 }
+
+private data class CombinedHistoryPayload(
+    val items: List<HistoryItem>,
+    val weightUnit: WeightUnit,
+    val lengthUnit: LengthUnit,
+    val filter: HistoryFilter,
+    val heatmap: MonthlyHeatmapData
+)

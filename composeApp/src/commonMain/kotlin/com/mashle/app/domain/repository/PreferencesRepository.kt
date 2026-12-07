@@ -23,5 +23,7 @@ interface PreferencesRepository {
     fun markAchievementsSeen(ids: Set<String>)
     fun addWaterIntakeMl(deltaMl: Int, todayDateBr: String)
     fun setActivityLevel(level: ActivityLevel)
+    fun toggleWorkoutDate(dateIso: String)
+    fun markHydrationGoalDate(dateIso: String, reached: Boolean)
     fun clearAll()
 }

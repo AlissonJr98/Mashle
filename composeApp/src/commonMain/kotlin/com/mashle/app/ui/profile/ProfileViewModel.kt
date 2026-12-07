@@ -20,6 +20,8 @@ import com.mashle.app.domain.repository.SocialProfileRepository
 import com.mashle.app.domain.repository.UserProfileRepository
 import com.mashle.app.domain.repository.WeightRepository
 import com.mashle.app.domain.util.AchievementEngine
+import com.mashle.app.domain.util.ChallengesCalculator
+import com.mashle.app.domain.util.ConsistencyChallenge
 import com.mashle.app.domain.util.InputValidator
 import com.mashle.app.domain.util.ValidationResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,6 +48,7 @@ data class ProfileUiState(
         latestWeightKg = null
     ),
     val weightUnit: WeightUnit = WeightUnit.KG,
+    val challenges: List<ConsistencyChallenge> = emptyList(),
     val receivedCheers: List<AchievementCheer> = emptyList(),
     val showEditDialog: Boolean = false,
     val usernameInput: String = "",
@@ -109,7 +112,13 @@ class ProfileViewModel(
             weights = weights,
             measurements = measurements
         )
-        Triple(profile, summary, prefs.weightUnit)
+        val challenges = ChallengesCalculator.evaluateChallenges(
+            weights = weights,
+            measurements = measurements,
+            workoutDatesIso = prefs.workoutDatesIso,
+            hydrationGoalDatesIso = prefs.hydrationGoalDatesIso
+        )
+        ProfileMetricsPayload(profile, summary, prefs.weightUnit, challenges)
     }
 
     val uiState: StateFlow<ProfileUiState> = combine(
@@ -117,10 +126,10 @@ class ProfileViewModel(
         socialProfileRepository.observeMySocialProfile(),
         receivedCheersFlow,
         editorState
-    ) { (privateProfile, summary, weightUnit), socialProfile, receivedCheers, editor ->
+    ) { metrics, socialProfile, receivedCheers, editor ->
         val authUser = authRepository.getCurrentUser()
         val resolvedName = socialProfile?.displayName
-            ?: privateProfile?.name
+            ?: metrics.profile?.name
             ?: authUser?.displayName
             ?: "Usuário Mashle"
 
@@ -128,8 +137,9 @@ class ProfileViewModel(
             displayName = resolvedName,
             email = authUser?.email.orEmpty(),
             socialProfile = socialProfile,
-            achievements = summary,
-            weightUnit = weightUnit,
+            achievements = metrics.summary,
+            weightUnit = metrics.weightUnit,
+            challenges = metrics.challenges,
             receivedCheers = receivedCheers,
             showEditDialog = editor.showEditDialog,
             usernameInput = editor.usernameInput,
@@ -318,3 +328,10 @@ class ProfileViewModel(
         return if (base.length >= 3) base else "mashle_user"
     }
 }
+
+private data class ProfileMetricsPayload(
+    val profile: com.mashle.app.domain.model.UserProfile?,
+    val summary: AchievementSummary,
+    val weightUnit: WeightUnit,
+    val challenges: List<ConsistencyChallenge>
+)

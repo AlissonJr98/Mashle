@@ -25,5 +25,9 @@ data class AppPreferences(
     val waterIntakeDateBr: String = "",
     val waterIntakeMl: Int = 0,
     /** Nível de atividade física semanal usado no cálculo local de TMB/TDEE e proteína. */
-    val activityLevel: ActivityLevel = ActivityLevel.MODERATE
+    val activityLevel: ActivityLevel = ActivityLevel.MODERATE,
+    /** Datas ISO (AAAA-MM-DD) em que o usuário marcou check-in de treino ("Treinei hoje"). */
+    val workoutDatesIso: Set<String> = emptySet(),
+    /** Datas ISO (AAAA-MM-DD) em que o usuário bateu a meta diária de hidratação. */
+    val hydrationGoalDatesIso: Set<String> = emptySet()
 )

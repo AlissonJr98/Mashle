@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Info
@@ -57,6 +58,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -213,6 +216,15 @@ fun HomeScreen(
                 intakeMl = state.waterIntakeMl,
                 targetMl = state.waterTargetMl,
                 onAddWater = viewModel::onAddWater
+            )
+        }
+
+        // Mini check-in rápido de treino ("Treinei hoje 💪")
+        MashleFadeInItem(index = 2) {
+            WorkoutCheckInCard(
+                trainedToday = state.trainedToday,
+                workoutsThisMonth = state.workoutsThisMonth,
+                onToggleWorkout = viewModel::onToggleWorkoutToday
             )
         }
 
@@ -1610,5 +1622,74 @@ private fun NutritionEstimateCard(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+private fun WorkoutCheckInCard(
+    trainedToday: Boolean,
+    workoutsThisMonth: Int,
+    onToggleWorkout: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    MashleCard(
+        containerColor = if (trainedToday) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        borderColor = if (trainedToday) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        }
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f).padding(end = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MashleIconBadge(
+                    icon = Icons.Filled.FitnessCenter,
+                    tint = if (trainedToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Column {
+                    Text(
+                        text = if (trainedToday) "Treino concluído hoje!" else "Treino de hoje",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = "$workoutsThisMonth treino(s) registrado(s) neste mês",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (trainedToday) {
+                MashleSecondaryButton(
+                    text = "Feito ✓",
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggleWorkout()
+                    },
+                    height = 42.dp
+                )
+            } else {
+                MashlePrimaryButton(
+                    text = "Treinei 💪",
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggleWorkout()
+                    },
+                    height = 42.dp
+                )
+            }
+        }
     }
 }
