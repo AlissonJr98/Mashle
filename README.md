@@ -93,7 +93,7 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 - [x] **Etapa 28:** Mini check-in de treino, mapa de calor mensal de constância e desafios
 - [x] **Etapa 29:** Atalhos nativos do ícone (App Shortcuts) e lembrete inteligente com botão de teste
 - [x] **Etapa 30:** Health Connect em mão dupla (escrita opcional de peso)
-- [ ] **Etapa 31:** Acessibilidade, seção "Sobre o Mashle" com Política de Privacidade no app e validação final v5.0 (R8 + AAB)
+- [x] **Etapa 31:** Acessibilidade, seção "Sobre o Mashle" com Política de Privacidade no app e validação final v5.0 (R8 + AAB)
 
 ---
 

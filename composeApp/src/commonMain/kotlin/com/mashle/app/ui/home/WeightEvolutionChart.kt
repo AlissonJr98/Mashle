@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,6 +51,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -317,7 +320,7 @@ fun InteractiveEvolutionChart(
             // Rótulos do eixo Y (máximo, médio e mínimo)
             Column(
                 modifier = Modifier
-                    .width(46.dp)
+                    .widthIn(min = 46.dp)
                     .fillMaxHeight()
                     .padding(vertical = 8.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
@@ -342,10 +345,23 @@ fun InteractiveEvolutionChart(
 
             Spacer(modifier = Modifier.width(8.dp))
 
+            val chartAccessibilitySummary = remember(pointsAscending, unitSymbol, hideExactValues, rawMin, rawMax) {
+                if (hideExactValues) {
+                    "Gráfico de evolução com ${pointsAscending.size} registros. Modo discreto ativo, valores exatos ocultos."
+                } else {
+                    val firstVal = UnitConverter.formatDecimal(pointsAscending.first().value, 1)
+                    val lastVal = UnitConverter.formatDecimal(pointsAscending.last().value, 1)
+                    val minVal = UnitConverter.formatDecimal(rawMin, 1)
+                    val maxVal = UnitConverter.formatDecimal(rawMax, 1)
+                    "Gráfico com ${pointsAscending.size} registros: início em $firstVal $unitSymbol, último em $lastVal $unitSymbol, mínimo $minVal e máximo $maxVal $unitSymbol."
+                }
+            }
+
             Canvas(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .semantics { contentDescription = chartAccessibilitySummary }
                     .pointerInput(pointsAscending, xRatios) {
                         fun findNearestIndex(touchX: Float): Int {
                             val hPad = 10.dp.toPx()

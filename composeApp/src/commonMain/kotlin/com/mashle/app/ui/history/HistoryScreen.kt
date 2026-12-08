@@ -44,6 +44,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -329,13 +331,32 @@ private fun ConsistencyHeatmapCard(
                                 Modifier
                             }
 
+                            val dayHabitsSummary = buildList {
+                                if (cell.hasWeight) add("peso")
+                                if (cell.hasMeasurement) add("medidas")
+                                if (cell.hasWorkout) add("treino")
+                                if (cell.hasHydrationGoal) add("meta de água")
+                            }
+                            val cellDescription = buildString {
+                                append("Dia ${cell.dayOfMonth}")
+                                if (cell.isToday) append(", hoje")
+                                if (dayHabitsSummary.isEmpty()) {
+                                    append(": sem registros")
+                                } else {
+                                    append(": ${dayHabitsSummary.joinToString(", ")}")
+                                }
+                            }
+
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .aspectRatio(1f)
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(cellColor)
-                                    .then(borderMod),
+                                    .then(borderMod)
+                                    .semantics(mergeDescendants = true) {
+                                        contentDescription = cellDescription
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(

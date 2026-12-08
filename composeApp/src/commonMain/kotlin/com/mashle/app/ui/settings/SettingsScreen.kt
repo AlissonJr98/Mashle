@@ -26,12 +26,14 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Straighten
@@ -54,6 +56,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -67,6 +72,7 @@ import com.mashle.app.domain.export.CsvFilePickerController
 import com.mashle.app.domain.export.UnavailableCsvFilePickerController
 import com.mashle.app.domain.health.HealthConnectController
 import com.mashle.app.domain.health.UnavailableHealthConnectController
+import com.mashle.app.domain.model.AppInfo
 import com.mashle.app.domain.model.LengthUnit
 import com.mashle.app.domain.model.Sex
 import com.mashle.app.domain.model.ThemeMode
@@ -86,6 +92,7 @@ import com.mashle.app.ui.components.MashleFadeInItem
 import com.mashle.app.ui.components.MashleFeedbackBanner
 import com.mashle.app.ui.components.MashleHeroCard
 import com.mashle.app.ui.components.MashleIconBadge
+import com.mashle.app.ui.components.MashleLogoMark
 import com.mashle.app.ui.components.MashlePrimaryButton
 import com.mashle.app.ui.components.MashleSecondaryButton
 import com.mashle.app.ui.theme.MashleNeonMint
@@ -112,6 +119,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showPrivacyPolicyDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.dataCleared) {
         if (state.dataCleared) {
@@ -801,8 +809,80 @@ fun SettingsScreen(
             }
         }
 
-        // 6. Zona de perigo: Apagar dados OU Excluir conta permanentemente (LGPD / Google Play)
-        MashleFadeInItem(index = 6) {
+        // 8. Sobre o Mashle + Política de Privacidade dentro do app
+        MashleFadeInItem(index = 8) {
+            MashleCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        MashleLogoMark(size = 42.dp, cornerRadius = 12.dp)
+                        Column {
+                            Text(
+                                text = "Sobre o ${AppInfo.APP_NAME}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = "Acompanhamento corporal privado e gratuito",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = "v${AppInfo.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AppInfo.SECURITY_HIGHLIGHTS.forEach { bullet ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = bullet,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                MashleSecondaryButton(
+                    text = "Ler Política de Privacidade",
+                    icon = Icons.Filled.Policy,
+                    onClick = { showPrivacyPolicyDialog = true },
+                    height = 44.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        // 9. Zona de perigo: Apagar dados OU Excluir conta permanentemente (LGPD / Google Play)
+        MashleFadeInItem(index = 9) {
             MashleCard(
                 containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
                 borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
@@ -848,6 +928,45 @@ fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+    }
+
+    // Diálogo da Política de Privacidade completa dentro do app
+    if (showPrivacyPolicyDialog) {
+        AlertDialog(
+            onDismissRequest = { showPrivacyPolicyDialog = false },
+            title = { Text("Política de Privacidade") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "${AppInfo.APP_NAME} v${AppInfo.VERSION_NAME} • Transparência e privacidade por padrão.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    AppInfo.PRIVACY_SECTIONS.forEach { (heading, body) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = heading,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = body,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPrivacyPolicyDialog = false }) {
+                    Text("Fechar", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 
     // Diálogo de confirmação para sair da conta

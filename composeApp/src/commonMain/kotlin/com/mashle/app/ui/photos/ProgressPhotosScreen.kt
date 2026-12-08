@@ -63,6 +63,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -413,6 +415,9 @@ private fun BeforeAfterSliderCard(
         Slider(
             value = splitFraction,
             onValueChange = { splitFraction = it.coerceIn(0.05f, 0.95f) },
+            modifier = Modifier.semantics {
+                contentDescription = "Comparador Antes e Depois em ${(splitFraction * 100f).roundToInt()} por cento"
+            },
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,
                 activeTrackColor = MaterialTheme.colorScheme.primary
