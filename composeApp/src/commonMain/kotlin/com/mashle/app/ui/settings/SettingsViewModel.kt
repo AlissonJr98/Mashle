@@ -293,6 +293,37 @@ class SettingsViewModel(
         }
     }
 
+    fun onReminderSkipIfLoggedToggle(enabled: Boolean) {
+        preferencesRepository.setReminderSkipIfLoggedToday(enabled)
+        dialogState.update {
+            it.copy(
+                statusMessage = if (enabled) {
+                    "Lembrete inteligente ativado: pula automaticamente se você já registrou o peso no dia."
+                } else {
+                    "O lembrete tocará sempre nos horários marcados."
+                },
+                errorMessage = null
+            )
+        }
+    }
+
+    fun onTestReminderClick() {
+        val sent = reminderScheduler.sendTestNotification()
+        dialogState.update {
+            if (sent) {
+                it.copy(
+                    statusMessage = "Notificação de teste enviada! Verifique sua barra de notificações.",
+                    errorMessage = null
+                )
+            } else {
+                it.copy(
+                    statusMessage = null,
+                    errorMessage = "Não foi possível enviar a notificação de teste. Verifique se as notificações estão permitidas."
+                )
+            }
+        }
+    }
+
     fun onRequestSignOut() {
         dialogState.update { it.copy(showSignOutDialog = true, statusMessage = null) }
     }

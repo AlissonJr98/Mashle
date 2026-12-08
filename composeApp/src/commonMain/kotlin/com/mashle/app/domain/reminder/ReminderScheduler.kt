@@ -6,6 +6,7 @@ package com.mashle.app.domain.reminder
 interface ReminderScheduler {
     fun schedule(hour: Int, minute: Int, daysOfWeek: Set<Int>)
     fun cancel()
+    fun sendTestNotification(): Boolean = false
 }
 
 /**

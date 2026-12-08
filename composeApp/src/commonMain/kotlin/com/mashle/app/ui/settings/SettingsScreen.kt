@@ -576,6 +576,55 @@ fun SettingsScreen(
                                 )
                             }
                         }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                        // Lembrete inteligente: pula automaticamente se o usuário já registrou peso hoje
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Pular se já registrei hoje",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = "Evita o aviso nos dias em que você já fez sua pesagem.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = prefs.reminderSkipIfLoggedToday,
+                                onCheckedChange = viewModel::onReminderSkipIfLoggedToggle
+                            )
+                        }
+
+                        MashleSecondaryButton(
+                            text = "Testar lembrete agora",
+                            icon = Icons.Filled.NotificationsActive,
+                            onClick = {
+                                if (notificationPermissionController.hasPermission()) {
+                                    viewModel.onTestReminderClick()
+                                } else {
+                                    notificationPermissionController.requestPermission { granted ->
+                                        if (granted) {
+                                            viewModel.onTestReminderClick()
+                                        } else {
+                                            viewModel.onReminderPermissionDenied()
+                                        }
+                                    }
+                                }
+                            },
+                            height = 44.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }

@@ -122,6 +122,7 @@ fun MashleNavHost(
     onboardingCompleted: Boolean = false,
     pendingFriendRequestsCount: Int = 0,
     openAddWeightTrigger: Int = 0,
+    openAddMeasurementTrigger: Int = 0,
     biometricAuthController: BiometricAuthController = UnavailableBiometricAuthController,
     googleSignInController: GoogleSignInController = UnavailableGoogleSignInController,
     notificationPermissionController: NotificationPermissionController = GrantedNotificationPermissionController,
@@ -131,10 +132,19 @@ fun MashleNavHost(
 ) {
     val navController = rememberNavController()
 
-    // Atalho de 1 toque vindo do botão "+" do Widget Android
+    // Atalho de 1 toque vindo do botão "+" do Widget Android ou App Shortcut
     LaunchedEffect(openAddWeightTrigger) {
         if (openAddWeightTrigger > 0) {
             navController.navigate(MashleRoute.AddWeight()) {
+                launchSingleTop = true
+            }
+        }
+    }
+
+    // Atalho de 1 toque vindo do App Shortcut "Registrar medidas"
+    LaunchedEffect(openAddMeasurementTrigger) {
+        if (openAddMeasurementTrigger > 0) {
+            navController.navigate(MashleRoute.AddMeasurement()) {
                 launchSingleTop = true
             }
         }

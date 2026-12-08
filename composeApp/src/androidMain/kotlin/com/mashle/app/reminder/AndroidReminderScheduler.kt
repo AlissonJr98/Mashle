@@ -53,6 +53,9 @@ class AndroidReminderScheduler(
         alarmManager.cancel(buildPendingIntent(context))
     }
 
+    override fun sendTestNotification(): Boolean =
+        MashleReminderReceiver.showReminderNotification(context = context, isTest = true)
+
     companion object {
         const val CHANNEL_ID = "mashle_reminders"
         const val ACTION_SHOW_REMINDER = "com.mashle.app.action.SHOW_REMINDER"

@@ -18,6 +18,10 @@ data class AppPreferences(
     val reminderMinute: Int = 0,
     /** Dias da semana ativos no padrão 1=Dom .. 7=Sáb. */
     val reminderDaysOfWeek: Set<Int> = setOf(1, 2, 3, 4, 5, 6, 7),
+    /** Lembrete inteligente: pula o aviso se o usuário já registrou o peso no dia. */
+    val reminderSkipIfLoggedToday: Boolean = true,
+    /** Última data ISO (AAAA-MM-DD) com registro de peso salvo (usada pelo lembrete inteligente). */
+    val lastWeightLoggedDateIso: String = "",
     /** IDs de conquistas já celebradas (evita repetir o confete para conquistas antigas). */
     val seenAchievementIds: Set<String> = emptySet(),
     val seenAchievementsInitialized: Boolean = false,

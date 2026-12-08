@@ -2,4 +2,10 @@
 <resources>
     <string name="app_name">Mashle</string>
     <string name="widget_description">Acompanhe seu peso atual, progresso até a meta e registre em 1 toque.</string>
+    <string name="shortcut_weight_short">Registrar peso</string>
+    <string name="shortcut_weight_long">Registrar peso agora</string>
+    <string name="shortcut_measurement_short">Medidas</string>
+    <string name="shortcut_measurement_long">Registrar medidas corporais</string>
+    <string name="shortcut_water_short">+250 ml água</string>
+    <string name="shortcut_water_long">Adicionar +250 ml de água</string>
 </resources>

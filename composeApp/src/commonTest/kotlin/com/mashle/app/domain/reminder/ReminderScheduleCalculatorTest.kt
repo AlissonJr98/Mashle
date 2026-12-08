@@ -2,6 +2,8 @@ package com.mashle.app.domain.reminder
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ReminderScheduleCalculatorTest {
 
@@ -61,6 +63,31 @@ class ReminderScheduleCalculatorTest {
                 currentDayOfWeek = 1,
                 isTodayTimeStillAhead = false,
                 selectedDaysOfWeek = setOf(1)
+            )
+        )
+    }
+
+    @Test
+    fun pulaLembreteInteligenteQuandoJaRegistrouPesoHoje() {
+        assertTrue(
+            ReminderScheduleCalculator.shouldSkipReminderForToday(
+                skipIfLoggedToday = true,
+                lastWeightLoggedDateIso = "2026-12-07",
+                todayIso = "2026-12-07"
+            )
+        )
+        assertFalse(
+            ReminderScheduleCalculator.shouldSkipReminderForToday(
+                skipIfLoggedToday = true,
+                lastWeightLoggedDateIso = "2026-12-06",
+                todayIso = "2026-12-07"
+            )
+        )
+        assertFalse(
+            ReminderScheduleCalculator.shouldSkipReminderForToday(
+                skipIfLoggedToday = false,
+                lastWeightLoggedDateIso = "2026-12-07",
+                todayIso = "2026-12-07"
             )
         )
     }

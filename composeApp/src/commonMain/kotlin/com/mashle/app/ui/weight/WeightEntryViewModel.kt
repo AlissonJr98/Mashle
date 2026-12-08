@@ -191,6 +191,9 @@ class WeightEntryViewModel(
                     val insertedId = weightRepository.insert(entry)
                     entry.copy(id = insertedId)
                 }
+                preferencesRepository.markWeightLoggedDateIso(
+                    DateTimeUtils.formatDateIso(savedEntry.recordedAtEpochMillis)
+                )
                 cloudSyncRepository.pushWeight(savedEntry)
                 _uiState.update { it.copy(isSaving = false, isSaved = true) }
             } catch (_: Exception) {

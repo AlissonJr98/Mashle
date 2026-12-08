@@ -3,6 +3,7 @@ package com.mashle.app.android
 import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -23,6 +24,7 @@ import com.mashle.app.android.update.DebugUpdateDialog
 import com.mashle.app.domain.repository.AuthRepository
 import com.mashle.app.domain.repository.CloudSyncRepository
 import com.mashle.app.domain.repository.PreferencesRepository
+import com.mashle.app.domain.util.DateTimeUtils
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
@@ -49,6 +51,7 @@ class MainActivity : AppCompatActivity() {
     private var isAppLocked by mutableStateOf(false)
     private var lockErrorMessage by mutableStateOf<String?>(null)
     private var openAddWeightTrigger by mutableIntStateOf(0)
+    private var openAddMeasurementTrigger by mutableIntStateOf(0)
     private var isPromptInFlight = false
     private var biometricLockEnabled = false
 
@@ -57,9 +60,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        if (shouldOpenAddWeight(intent)) {
-            openAddWeightTrigger++
-        }
+        handleShortcutOrWidgetIntent(intent)
 
         biometricController = AndroidBiometricAuthController(this)
         googleSignInController = AndroidGoogleSignInController(this)
@@ -95,6 +96,7 @@ class MainActivity : AppCompatActivity() {
                 photoPickerController = photoPickerController,
                 healthConnectController = healthConnectController,
                 openAddWeightTrigger = openAddWeightTrigger,
+                openAddMeasurementTrigger = openAddMeasurementTrigger,
                 isLocked = isAppLocked,
                 lockErrorMessage = lockErrorMessage,
                 onUnlockClick = { triggerBiometricUnlock() },
@@ -106,9 +108,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (shouldOpenAddWeight(intent)) {
-            openAddWeightTrigger++
-        }
+        handleShortcutOrWidgetIntent(intent)
     }
 
     override fun onResume() {
@@ -170,12 +170,37 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun handleShortcutOrWidgetIntent(intent: Intent?) {
+        if (intent == null) return
+        when {
+            shouldOpenAddWeight(intent) -> openAddWeightTrigger++
+            intent.action == ACTION_SHORTCUT_ADD_MEASUREMENT -> openAddMeasurementTrigger++
+            intent.action == ACTION_SHORTCUT_ADD_WATER -> {
+                if (authRepository.getCurrentUser() != null) {
+                    val nowMillis = DateTimeUtils.nowEpochMillis()
+                    val todayBr = DateTimeUtils.formatDateBr(nowMillis)
+                    preferencesRepository.addWaterIntakeMl(250, todayBr)
+                    val total = preferencesRepository.getPreferences().waterIntakeMl
+                    Toast.makeText(
+                        this,
+                        "+250 ml registrados! Total de hoje: $total ml",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
     private fun shouldOpenAddWeight(intent: Intent?): Boolean =
         intent?.getBooleanExtra(EXTRA_OPEN_ADD_WEIGHT, false) == true ||
-            intent?.action == ACTION_WIDGET_ADD_WEIGHT
+            intent?.action == ACTION_WIDGET_ADD_WEIGHT ||
+            intent?.action == ACTION_SHORTCUT_ADD_WEIGHT
 
     companion object {
         const val ACTION_WIDGET_ADD_WEIGHT = "com.mashle.app.action.WIDGET_ADD_WEIGHT"
+        const val ACTION_SHORTCUT_ADD_WEIGHT = "com.mashle.app.action.SHORTCUT_ADD_WEIGHT"
+        const val ACTION_SHORTCUT_ADD_MEASUREMENT = "com.mashle.app.action.SHORTCUT_ADD_MEASUREMENT"
+        const val ACTION_SHORTCUT_ADD_WATER = "com.mashle.app.action.SHORTCUT_ADD_WATER"
         const val EXTRA_OPEN_ADD_WEIGHT = "extra_open_add_weight"
         private const val KEY_UNLOCKED = "mashle_session_unlocked"
     }

@@ -20,6 +20,8 @@ interface PreferencesRepository {
     fun setBiometricLockEnabled(enabled: Boolean)
     fun setDiscreteModeEnabled(enabled: Boolean)
     fun setReminderConfig(enabled: Boolean, hour: Int, minute: Int, daysOfWeek: Set<Int>)
+    fun setReminderSkipIfLoggedToday(enabled: Boolean)
+    fun markWeightLoggedDateIso(dateIso: String)
     fun markAchievementsSeen(ids: Set<String>)
     fun addWaterIntakeMl(deltaMl: Int, todayDateBr: String)
     fun setActivityLevel(level: ActivityLevel)

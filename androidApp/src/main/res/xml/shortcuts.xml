@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_add_weight"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_weight"
+        android:shortcutShortLabel="@string/shortcut_weight_short"
+        android:shortcutLongLabel="@string/shortcut_weight_long">
+        <intent
+            android:action="com.mashle.app.action.SHORTCUT_ADD_WEIGHT"
+            android:targetPackage="com.mashle.app"
+            android:targetClass="com.mashle.app.android.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_add_measurement"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_measurement"
+        android:shortcutShortLabel="@string/shortcut_measurement_short"
+        android:shortcutLongLabel="@string/shortcut_measurement_long">
+        <intent
+            android:action="com.mashle.app.action.SHORTCUT_ADD_MEASUREMENT"
+            android:targetPackage="com.mashle.app"
+            android:targetClass="com.mashle.app.android.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_add_water"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_water"
+        android:shortcutShortLabel="@string/shortcut_water_short"
+        android:shortcutLongLabel="@string/shortcut_water_long">
+        <intent
+            android:action="com.mashle.app.action.SHORTCUT_ADD_WATER"
+            android:targetPackage="com.mashle.app"
+            android:targetClass="com.mashle.app.android.MainActivity" />
+    </shortcut>
+</shortcuts>

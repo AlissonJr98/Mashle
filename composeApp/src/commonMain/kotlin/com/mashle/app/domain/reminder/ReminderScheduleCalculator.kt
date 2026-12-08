@@ -54,4 +54,18 @@ object ReminderScheduleCalculator {
         }
         return 1
     }
+
+    /**
+     * Lembrete inteligente: retorna true se o aviso de hoje deve ser pulado
+     * porque o usuário já registrou seu peso nesta mesma data ISO (AAAA-MM-DD).
+     */
+    fun shouldSkipReminderForToday(
+        skipIfLoggedToday: Boolean,
+        lastWeightLoggedDateIso: String,
+        todayIso: String
+    ): Boolean {
+        if (!skipIfLoggedToday) return false
+        if (todayIso.length != 10 || lastWeightLoggedDateIso.length != 10) return false
+        return lastWeightLoggedDateIso == todayIso
+    }
 }

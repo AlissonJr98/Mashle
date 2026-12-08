@@ -72,6 +72,20 @@ class MultiplatformPreferencesRepository(
         )
     }
 
+    override fun setReminderSkipIfLoggedToday(enabled: Boolean) {
+        settings.putBoolean(KEY_REMINDER_SKIP_IF_LOGGED, enabled)
+        _preferences.value = _preferences.value.copy(reminderSkipIfLoggedToday = enabled)
+    }
+
+    override fun markWeightLoggedDateIso(dateIso: String) {
+        val clean = dateIso.trim()
+        if (clean.length != 10) return
+        val existing = _preferences.value.lastWeightLoggedDateIso
+        if (existing.isNotEmpty() && clean < existing) return
+        settings.putString(KEY_LAST_WEIGHT_LOGGED_DATE, clean)
+        _preferences.value = _preferences.value.copy(lastWeightLoggedDateIso = clean)
+    }
+
     override fun markAchievementsSeen(ids: Set<String>) {
         val merged = (_preferences.value.seenAchievementIds + ids).sorted()
         settings.putString(KEY_SEEN_ACHIEVEMENTS, merged.joinToString(","))
@@ -167,6 +181,8 @@ class MultiplatformPreferencesRepository(
             reminderHour = settings.getInt(KEY_REMINDER_HOUR, 8).coerceIn(0, 23),
             reminderMinute = settings.getInt(KEY_REMINDER_MINUTE, 0).coerceIn(0, 59),
             reminderDaysOfWeek = parsedDays,
+            reminderSkipIfLoggedToday = settings.getBoolean(KEY_REMINDER_SKIP_IF_LOGGED, true),
+            lastWeightLoggedDateIso = settings.getString(KEY_LAST_WEIGHT_LOGGED_DATE, ""),
             seenAchievementIds = seenIds,
             seenAchievementsInitialized = settings.getBoolean(KEY_SEEN_ACHIEVEMENTS_INIT, false),
             waterIntakeDateBr = settings.getString(KEY_WATER_DATE, ""),
@@ -195,6 +211,8 @@ class MultiplatformPreferencesRepository(
         const val KEY_REMINDER_HOUR = "reminder_hour"
         const val KEY_REMINDER_MINUTE = "reminder_minute"
         const val KEY_REMINDER_DAYS = "reminder_days"
+        const val KEY_REMINDER_SKIP_IF_LOGGED = "reminder_skip_if_logged"
+        const val KEY_LAST_WEIGHT_LOGGED_DATE = "last_weight_logged_date_iso"
         const val KEY_SEEN_ACHIEVEMENTS = "seen_achievements"
         const val KEY_SEEN_ACHIEVEMENTS_INIT = "seen_achievements_init"
         const val KEY_WATER_DATE = "water_intake_date"
