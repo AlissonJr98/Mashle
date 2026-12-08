@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mashle.app.domain.export.ExportResult
 import com.mashle.app.domain.export.ReportExporter
+import com.mashle.app.domain.health.HealthConnectExportResult
+import com.mashle.app.domain.health.HealthConnectSyncHelper
 import com.mashle.app.domain.health.HealthConnectSyncResult
+import com.mashle.app.domain.health.ImportedHealthWeight
 import com.mashle.app.domain.model.AppPreferences
 import com.mashle.app.domain.model.AuthResult
 import com.mashle.app.domain.model.AuthUser
@@ -523,27 +526,25 @@ class SettingsViewModel(
                 viewModelScope.launch {
                     try {
                         val existingWeights = weightRepository.observeAll().first()
+                        val newWeights = HealthConnectSyncHelper.filterNewWeightsForImport(
+                            incoming = result.weights,
+                            existingLocal = existingWeights
+                        )
                         var importedCount = 0
-
-                        result.weights
-                            .sortedBy { it.recordedAtEpochMillis }
-                            .forEach { imported ->
-                                val isDuplicate = existingWeights.any { existing ->
-                                    abs(existing.recordedAtEpochMillis - imported.recordedAtEpochMillis) <= 60_000L &&
-                                        abs(existing.weightKg - imported.weightKg) <= 0.05
-                                }
-                                if (!isDuplicate) {
-                                    val entry = WeightEntry(
-                                        id = 0L,
-                                        weightKg = imported.weightKg,
-                                        recordedAtEpochMillis = imported.recordedAtEpochMillis,
-                                        note = "Importado via Health Connect"
-                                    )
-                                    val id = weightRepository.insert(entry)
-                                    cloudSyncRepository.pushWeight(entry.copy(id = id))
-                                    importedCount++
-                                }
-                            }
+                        newWeights.forEach { imported ->
+                            val entry = WeightEntry(
+                                id = 0L,
+                                weightKg = imported.weightKg,
+                                recordedAtEpochMillis = imported.recordedAtEpochMillis,
+                                note = "Importado via Health Connect"
+                            )
+                            val id = weightRepository.insert(entry)
+                            preferencesRepository.markWeightLoggedDateIso(
+                                DateTimeUtils.formatDateIso(entry.recordedAtEpochMillis)
+                            )
+                            cloudSyncRepository.pushWeight(entry.copy(id = id))
+                            importedCount++
+                        }
 
                         val message = when {
                             result.weights.isEmpty() ->
@@ -565,6 +566,67 @@ class SettingsViewModel(
                             it.copy(
                                 isSyncingHealthConnect = false,
                                 errorMessage = "Não foi possível salvar as pesagens importadas do Health Connect."
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun onExportToHealthConnectClick(
+        exportAction: (List<ImportedHealthWeight>, (HealthConnectExportResult) -> Unit) -> Unit
+    ) {
+        if (dialogState.value.isSyncingHealthConnect) return
+        viewModelScope.launch {
+            dialogState.update {
+                it.copy(isSyncingHealthConnect = true, statusMessage = null, errorMessage = null)
+            }
+            val cutoff180d = DateTimeUtils.nowEpochMillis() - (180L * 24L * 60L * 60L * 1000L)
+            val candidates = weightRepository.observeAll().first()
+                .filter { it.recordedAtEpochMillis >= cutoff180d }
+                .map {
+                    ImportedHealthWeight(
+                        weightKg = it.weightKg,
+                        recordedAtEpochMillis = it.recordedAtEpochMillis
+                    )
+                }
+
+            if (candidates.isEmpty()) {
+                dialogState.update {
+                    it.copy(
+                        isSyncingHealthConnect = false,
+                        errorMessage = "Registre pelo menos um peso recente antes de enviar para o Health Connect."
+                    )
+                }
+                return@launch
+            }
+
+            exportAction(candidates) { exportResult ->
+                when (exportResult) {
+                    is HealthConnectExportResult.Unavailable -> {
+                        dialogState.update {
+                            it.copy(isSyncingHealthConnect = false, errorMessage = exportResult.reason)
+                        }
+                    }
+
+                    is HealthConnectExportResult.Error -> {
+                        dialogState.update {
+                            it.copy(isSyncingHealthConnect = false, errorMessage = exportResult.message)
+                        }
+                    }
+
+                    is HealthConnectExportResult.Success -> {
+                        val msg = if (exportResult.exportedCount == 0) {
+                            "Todas as suas pesagens recentes já estão sincronizadas no Health Connect."
+                        } else {
+                            "${exportResult.exportedCount} pesagem(ns) enviada(s) para o Health Connect!"
+                        }
+                        dialogState.update {
+                            it.copy(
+                                isSyncingHealthConnect = false,
+                                statusMessage = msg,
+                                errorMessage = null
                             )
                         }
                     }

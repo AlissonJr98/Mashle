@@ -46,7 +46,7 @@ class HealthConnectRationaleActivity : AppCompatActivity() {
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "O Mashle solicita permissão somente de leitura de peso (READ_WEIGHT) de forma 100% opcional, exclusivamente para importar pesagens de balanças inteligentes e apps conectados.",
+                            text = "O Mashle solicita permissões de peso (leitura READ_WEIGHT e escrita opcional WRITE_WEIGHT) de forma 100% opcional, exclusivamente para importar pesagens de balanças inteligentes ou enviar suas pesagens manuais para o Health Connect.",
                             style = MaterialTheme.typography.bodyLarge
                         )
                         Text(

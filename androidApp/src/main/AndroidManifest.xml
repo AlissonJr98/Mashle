@@ -6,8 +6,9 @@
     <!-- Lembretes locais configuráveis (100% offline) no Android 13+ e reagendamento após reinício -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Integração 100% opcional com Android Health Connect (somente leitura de peso) -->
+    <!-- Integração 100% opcional com Android Health Connect (leitura e escrita opcional de peso) -->
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />

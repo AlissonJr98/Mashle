@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
@@ -706,7 +707,7 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "Importe automaticamente pesagens da sua balança (Xiaomi, Samsung Health, Garmin, Google Fit) via Conexão Saúde. Somente leitura de peso, sem duplicar registros.",
+                            text = "Importe pesagens da sua balança (Xiaomi, Samsung Health, Garmin, Google Fit) ou envie suas pesagens manuais para a Conexão Saúde — tudo sem duplicar registros.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -714,12 +715,23 @@ fun SettingsScreen(
                 }
 
                 MashleSecondaryButton(
-                    text = if (state.isSyncingHealthConnect) "Sincronizando..." else "Sincronizar com Health Connect",
+                    text = if (state.isSyncingHealthConnect) "Sincronizando..." else "Importar do Health Connect",
                     icon = Icons.Filled.Sync,
                     enabled = !state.isSyncingHealthConnect,
                     onClick = {
                         viewModel.onHealthConnectSyncStarted()
                         healthConnectController.syncRecentWeights(viewModel::onHealthConnectSyncResult)
+                    },
+                    height = 46.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                MashleSecondaryButton(
+                    text = "Enviar pesagens para o Health Connect",
+                    icon = Icons.Filled.CloudUpload,
+                    enabled = !state.isSyncingHealthConnect,
+                    onClick = {
+                        viewModel.onExportToHealthConnectClick(healthConnectController::exportWeights)
                     },
                     height = 46.dp,
                     modifier = Modifier.fillMaxWidth()
